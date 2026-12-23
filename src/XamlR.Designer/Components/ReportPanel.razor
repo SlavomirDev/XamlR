@@ -1,0 +1,45 @@
+<section class="tnd-report" role="alert">
+    <div class="tnd-row">
+        <strong>@Title</strong>
+        <span class="tnd-spacer"></span>
+        @if (OnDismiss.HasDelegate)
+        {
+            <button type="button" class="tnd-icon-btn" title="Dismiss" @onclick="OnDismiss">✕</button>
+        }
+    </div>
+    <ul class="tnd-diag-list">
+        @foreach (var d in Report.Diagnostics)
+        {
+            <li>
+                <button type="button" class="tnd-diag tnd-sev-@d.Severity.ToString().ToLowerInvariant()" @onclick="() => OnSelect.InvokeAsync(d)">
+                    <span class="tnd-diag-sev">@DiagnosticsList.SeverityIcon(d.Severity)</span>
+                    <span class="tnd-diag-loc">@(d.Line > 0 ? $"{d.Line}:{d.Position}" : "—")</span>
+                    <span class="tnd-diag-code">@d.Code</span>
+                    <span class="tnd-diag-msg">@d.Message</span>
+                </button>
+            </li>
+        }
+        @if (Report.Diagnostics.Count == 0)
+        {
+            <li class="tnd-muted">The server gave no details.</li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>Heading.</summary>
+    [Parameter]
+    public string Title { get; set; } = "Server report";
+
+    /// <summary>Report to show.</summary>
+    [Parameter, EditorRequired]
+    public ValidationReport Report { get; set; } = default!;
+
+    /// <summary>Diagnostic clicked.</summary>
+    [Parameter]
+    public EventCallback<XamlDiagnostic> OnSelect { get; set; }
+
+    /// <summary>Dismiss clicked (button hidden when not set).</summary>
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+}

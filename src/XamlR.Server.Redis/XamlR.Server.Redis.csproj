@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Redis</RootNamespace>
+    <Description>Redis implementation of the XamlR server session store.</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="StackExchange.Redis" />
+    <ProjectReference Include="..\XamlR.Server\XamlR.Server.csproj" />
+    <InternalsVisibleTo Include="XamlR.Server.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server</RootNamespace>
+    <Description>XamlR server: write MAUI UI logic in ASP.NET Core. AddXamlR / UseXamlR / MapXamlR, screens, responders, session store, XAML templates and SignalR hub.</Description>
+    <!-- Screen discovery and Scriban rely on reflection, so the assembly is not trimmable. -->
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Scriban" />
+    <ProjectReference Include="..\XamlR.Protocol\XamlR.Protocol.csproj" />
+    <ProjectReference Include="..\XamlR.Server.Storage\XamlR.Server.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Embeds Screens/**/*.xaml of consuming projects (ARCHITECTURE §20). -->
+    <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XamlR.Server.Tests" />
+    <InternalsVisibleTo Include="XamlR.Testing" />
+  </ItemGroup>
+</Project>

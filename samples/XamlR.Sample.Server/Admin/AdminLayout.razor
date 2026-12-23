@@ -1,0 +1,26 @@
+@inherits LayoutComponentBase
+
+<div class="tnd-app">
+    <header class="tnd-header">
+        <span class="tnd-brand">XamlR admin</span>
+        <nav class="tnd-nav">
+            <NavLink class="tnd-nav-btn" ActiveClass="tnd-active" href="/admin" Match="NavLinkMatch.All">Screens</NavLink>
+            <NavLink class="tnd-nav-btn" ActiveClass="tnd-active" href="/admin/resources">Resource pack</NavLink>
+        </nav>
+        <span class="tnd-spacer"></span>
+        <span class="tnd-server">sample BFF · same origin · Development</span>
+        @if (HttpContext?.User.Identity?.IsAuthenticated == true)
+        {
+            <a class="tnd-btn tnd-btn-quiet" href="/admin/logout" data-enhance-nav="false">Sign out</a>
+        }
+    </header>
+    <main class="tnd-main">
+        @Body
+    </main>
+</div>
+
+@code {
+    /// <summary>Current request (the layout renders on the server).</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+}

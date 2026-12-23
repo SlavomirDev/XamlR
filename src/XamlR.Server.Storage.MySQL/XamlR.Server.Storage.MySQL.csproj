@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Storage.MySQL</RootNamespace>
+    <Description>MySQL / MariaDB storage for XamlR screens (authoring XAML) via MySqlConnector: .AddMySqlStorage(connectionString).</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" />
+    <ProjectReference Include="..\XamlR.Server.Storage\XamlR.Server.Storage.csproj" />
+  </ItemGroup>
+</Project>

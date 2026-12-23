@@ -1,0 +1,39 @@
+<!--
+  Screen "catalog" by convention (ARCHITECTURE §20): Screens/Catalog.xaml → id "catalog", no C# class.
+  Data comes from app.MapXamlRData("catalog.items", ...), the Pick action from app.MapXamlRAction("catalog.pick", ...).
+  Saving the screen in the admin creates a stored record that overrides this file; deleting the record restores the file.
+-->
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:xr="http://schemas.xamlr.dev/xaml/2026"
+             xr:Meta.Title="Catalog"
+             xr:Meta.Description="Products loaded on the server from the catalog.items data source."
+             xr:Meta.RenderMode="InteractiveClient">
+  <xr:Data>
+    <xr:Source Key="items" Name="catalog.items" Parameters="q=" />
+  </xr:Data>
+  <xr:Values>
+    <xr:Value Key="picked" Value="" />
+  </xr:Values>
+  <xr:Rules>
+    <xr:Calc Target="count" Expression="len(Values.items)" />
+  </xr:Rules>
+  <VerticalStackLayout Padding="16" Spacing="12">
+    <Label Text="Catalog" Style="{StaticResource TitleLabel}" />
+    <Label Text="{Binding Values[count]}" Style="{StaticResource HintLabel}" AutomationId="count" />
+    <CollectionView ItemsSource="{Binding Values[items]}" AutomationId="items">
+      <CollectionView.ItemTemplate>
+        <DataTemplate>
+          <HorizontalStackLayout Spacing="8" Padding="0,4">
+            <Label Text="{Binding [name]}" VerticalOptions="Center" />
+            <Label Text="{Binding [price], StringFormat='{0:0.00}'}" TextColor="Gray" VerticalOptions="Center" />
+            <Button Text="Pick" xr:Action.Name="catalog.pick" xr:Action.Parameter="{Binding [index]}" />
+          </HorizontalStackLayout>
+        </DataTemplate>
+      </CollectionView.ItemTemplate>
+    </CollectionView>
+    <Label Text="{Binding Values[picked]}" AutomationId="picked" />
+    <Button Text="Reload" xr:Action.Name="data.load" xr:Action.Parameter="items" AutomationId="reload" />
+    <Button Text="Back" xr:Action.Name="nav.back" />
+  </VerticalStackLayout>
+</ContentView>

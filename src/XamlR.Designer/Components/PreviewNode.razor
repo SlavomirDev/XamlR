@@ -1,0 +1,559 @@
+@using System.Globalization
+@using System.Text
+@using System.Text.Json
+@using System.Text.RegularExpressions
+@if (Depth <= 64 && !IsNonVisual)
+{
+    var local = Element.Name.LocalName;
+    var css = Classes();
+    var style = Style();
+    var tip = Tooltip();
+    @if (Element.Name.NamespaceName == XamlNamespaces.Controls)
+    {
+        <div class="@css tnd-pv-control" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+            <span class="tnd-pv-tag">c:@local</span>
+            <span class="tnd-pv-attrs">@ControlSummary()</span>
+            @foreach (var child in ContentChildren())
+            {
+                <PreviewNode Element="child" State="State" Item="Item" Depth="Depth + 1" ParentAxis="column" />
+            }
+        </div>
+    }
+    else
+    {
+        switch (local)
+        {
+            case "VerticalStackLayout" or "HorizontalStackLayout" or "StackLayout" or "FlexLayout" or "Grid" or "AbsoluteLayout"
+                or "ContentView" or "Border" or "Frame" or "ScrollView" or "RefreshView" or "SwipeView" or "ContentPresenter":
+                <div class="@css" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    @{
+                        var axis = ChildAxis;
+                        var gridChildren = local == "Grid";
+                    }
+                    @foreach (var child in ContentChildren())
+                    {
+                        <PreviewNode Element="child" State="State" Item="Item" Depth="Depth + 1" ParentAxis="@axis" InGrid="gridChildren" />
+                    }
+                </div>
+                break;
+            case "Label":
+                <div class="@css tnd-pv-label" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    @if (Element.Elements().FirstOrDefault(e => e.Name.LocalName == "Label.FormattedText") is { } formatted)
+                    {
+                        @foreach (var span in formatted.Descendants().Where(e => e.Name.LocalName == "Span"))
+                        {
+                            <span style="@SpanStyle(span)">@Resolve(span.Attribute("Text")?.Value)</span>
+                        }
+                    }
+                    else
+                    {
+                        @(Resolve(Attr("Text")) is { Length: > 0 } text ? text : Resolve(XamlDocumentModel.GetTextContent(Element)))
+                    }
+                </div>
+                break;
+            case "Button":
+                <div class="@css tnd-pv-button" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>@(Resolve(Attr("Text")) is { Length: > 0 } t ? t : "Button")</div>
+                break;
+            case "Image" or "ImageButton":
+                <div class="@css tnd-pv-image" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>🖼 @Resolve(Attr("Source"))</div>
+                break;
+            case "Entry" or "SearchBar":
+                <div class="@css tnd-pv-input" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    @if (local == "SearchBar")
+                    {
+                        <span>🔍 </span>
+                    }
+                    @if (Resolve(Attr("Text")) is { Length: > 0 } value)
+                    {
+                        <span>@(Attr("IsPassword") is "True" or "true" ? new string('•', Math.Min(value.Length, 12)) : value)</span>
+                    }
+                    else
+                    {
+                        <span class="tnd-pv-placeholder">@Resolve(Attr("Placeholder"))</span>
+                    }
+                </div>
+                break;
+            case "Editor":
+                <div class="@css tnd-pv-input tnd-pv-editor" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    @(Resolve(Attr("Text")) is { Length: > 0 } v ? v : Resolve(Attr("Placeholder")))
+                </div>
+                break;
+            case "CheckBox":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>@(IsTrue("IsChecked") ? "☑" : "☐")</div>
+                break;
+            case "Switch":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation><span class="@(IsTrue("IsToggled") ? "tnd-pv-switch tnd-on" : "tnd-pv-switch")"></span></div>
+                break;
+            case "RadioButton":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>@(IsTrue("IsChecked") ? "◉" : "○") @Resolve(Attr("Content"))</div>
+                break;
+            case "Stepper":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation><span class="tnd-pv-stepper">− | +</span> @Resolve(Attr("Value"))</div>
+                break;
+            case "Slider":
+                <div class="@css tnd-pv-slider" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation><span></span></div>
+                break;
+            case "ProgressBar":
+                <div class="@css tnd-pv-progress" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation><span style="@ProgressWidth()"></span></div>
+                break;
+            case "ActivityIndicator":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>⟳</div>
+                break;
+            case "Picker" or "DatePicker" or "TimePicker":
+                <div class="@css tnd-pv-input" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    @(Resolve(Attr("Title") ?? Attr("Date") ?? Attr("Time")) is { Length: > 0 } p ? p : local) ▾
+                </div>
+                break;
+            case "BoxView" or "Rectangle" or "Ellipse" or "Line":
+                <div class="@css tnd-pv-box" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation></div>
+                break;
+            case "IndicatorView":
+                <div class="@css tnd-pv-inline" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>● ○ ○</div>
+                break;
+            case "CollectionView" or "CarouselView":
+                <div class="@css tnd-pv-collection" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    <div class="tnd-pv-tag">@local · @(Attr("ItemsSource") ?? "no ItemsSource")</div>
+                    @if (PropertyChild("Header") is { } header)
+                    {
+                        @foreach (var child in header.Elements())
+                        {
+                            <PreviewNode Element="child" State="State" Item="Item" Depth="Depth + 1" ParentAxis="column" />
+                        }
+                    }
+                    @{
+                        var template = PropertyChild("ItemTemplate")?.Elements().FirstOrDefault(e => e.Name.LocalName == "DataTemplate")?.Elements().FirstOrDefault();
+                        var items = CollectionItems();
+                    }
+                    <div class="@(local == "CarouselView" ? "tnd-pv-carousel" : "tnd-pv-items")">
+                        @if (template is null)
+                        {
+                            <div class="tnd-pv-placeholder">no ItemTemplate</div>
+                        }
+                        else if (items.Count == 0 && PropertyChild("EmptyView") is { } empty)
+                        {
+                            @foreach (var child in empty.Elements())
+                            {
+                                <PreviewNode Element="child" State="State" Depth="Depth + 1" ParentAxis="column" />
+                            }
+                        }
+                        else
+                        {
+                            @foreach (var item in items)
+                            {
+                                <PreviewNode Element="template" State="State" Item="item" Depth="Depth + 1" ParentAxis="column" />
+                            }
+                        }
+                    </div>
+                </div>
+                break;
+            default:
+                <div class="@css tnd-pv-control" style="@style" title="@tip" @onclick="Select" @onclick:stopPropagation>
+                    <span class="tnd-pv-tag">@local</span>
+                    @foreach (var child in ContentChildren())
+                    {
+                        <PreviewNode Element="child" State="State" Item="Item" Depth="Depth + 1" ParentAxis="column" />
+                    }
+                </div>
+                break;
+        }
+    }
+}
+
+@code {
+    private static readonly Regex ColorRegex = new("^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[A-Za-z]{3,30})$", RegexOptions.CultureInvariant);
+    private static readonly Regex NumberListRegex = new(@"^\s*-?\d+(\.\d+)?(\s*,\s*-?\d+(\.\d+)?){0,3}\s*$", RegexOptions.CultureInvariant);
+    private static readonly Regex ValuesBindingRegex = new(@"^\{Binding\s+(Path=)?Values\[(?<key>[^\]]+)\]", RegexOptions.CultureInvariant);
+    private static readonly Regex ItemBindingRegex = new(@"^\{Binding\s+(Path=)?\[(?<key>[^\]]+)\]", RegexOptions.CultureInvariant);
+    private static readonly Regex ResourceRegex = new(@"^\{(StaticResource|DynamicResource)\s+(?<key>[^}\s]+)\s*\}$", RegexOptions.CultureInvariant);
+
+    private static readonly HashSet<string> NonVisualNames = new(StringComparer.Ordinal)
+    {
+        "RowDefinition", "ColumnDefinition", "DataTemplate", "LinearItemsLayout", "GridItemsLayout", "TapGestureRecognizer",
+        "RoundRectangle", "SolidColorBrush", "LinearGradientBrush", "RadialGradientBrush", "GradientStop", "Shadow",
+        "ResourceDictionary", "Style", "Setter", "Trigger", "DataTrigger", "Color", "FormattedString", "Span", "SwipeItems",
+        "SwipeItem", "ControlTemplate",
+    };
+
+    /// <summary>Element to render.</summary>
+    [Parameter, EditorRequired]
+    public XElement Element { get; set; } = default!;
+
+    /// <summary>Editor state (default values, selection).</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    /// <summary>Current collection item for <c>{Binding [field]}</c> inside item templates.</summary>
+    [Parameter]
+    public JsonElement? Item { get; set; }
+
+    /// <summary>Nesting depth (guard).</summary>
+    [Parameter]
+    public int Depth { get; set; }
+
+    /// <summary>Main axis of the parent layout: <c>column</c>, <c>row</c> or <c>none</c>.</summary>
+    [Parameter]
+    public string ParentAxis { get; set; } = "column";
+
+    /// <summary>Whether the parent is a Grid (Grid.Row/Column apply).</summary>
+    [Parameter]
+    public bool InGrid { get; set; }
+
+    private bool IsNonVisual => AuthoringModel.IsAuthoringElement(Element) || XamlDocumentModel.IsPropertyElement(Element) || NonVisualNames.Contains(Element.Name.LocalName) && Element.Name.NamespaceName == XamlNamespaces.Maui;
+
+    private string ChildAxis => Element.Name.LocalName switch
+    {
+        "HorizontalStackLayout" => "row",
+        "StackLayout" => Attr("Orientation") == "Horizontal" ? "row" : "column",
+        "FlexLayout" => Attr("Direction") is "Column" or "ColumnReverse" ? "column" : "row",
+        "Grid" or "AbsoluteLayout" => "none",
+        _ => "column",
+    };
+
+    private void Select()
+    {
+        if (State.Xaml.IsInSync && Element.Document == State.Xaml.Document)
+        {
+            State.Select(Element);
+        }
+    }
+
+    private string? Attr(string name) => Element.Attribute(name)?.Value;
+
+    private bool IsTrue(string name) => Resolve(Attr(name)) is "True" or "true";
+
+    private IEnumerable<XElement> ContentChildren()
+    {
+        foreach (var child in Element.Elements())
+        {
+            if (!XamlDocumentModel.IsPropertyElement(child))
+            {
+                yield return child;
+            }
+            else if (child.Name.LocalName.EndsWith(".Content", StringComparison.Ordinal) || child.Name.LocalName.EndsWith(".Children", StringComparison.Ordinal))
+            {
+                foreach (var grandChild in child.Elements())
+                {
+                    yield return grandChild;
+                }
+            }
+        }
+    }
+
+    private XElement? PropertyChild(string property)
+        => Element.Elements().FirstOrDefault(e => e.Name.LocalName == Element.Name.LocalName + "." + property);
+
+    private List<JsonElement?> CollectionItems()
+    {
+        var source = Attr("ItemsSource");
+        if (source is not null && ValuesBindingRegex.Match(source) is { Success: true } m
+            && State.PreviewValues.TryGetValue(m.Groups["key"].Value.Trim(), out var value) && value.ValueKind == JsonValueKind.Array)
+        {
+            return value.EnumerateArray().Take(5).Select(e => (JsonElement?)e).ToList();
+        }
+
+        return [null, null, null];
+    }
+
+    private string Resolve(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        var value = raw.Trim();
+        if (!value.StartsWith('{'))
+        {
+            return value;
+        }
+
+        if (ValuesBindingRegex.Match(value) is { Success: true } vm)
+        {
+            var key = vm.Groups["key"].Value.Trim();
+            return State.PreviewValues.TryGetValue(key, out var v) ? Display(v) : "{" + key + "}";
+        }
+
+        if (ItemBindingRegex.Match(value) is { Success: true } im)
+        {
+            var key = im.Groups["key"].Value.Trim();
+            return Item is { ValueKind: JsonValueKind.Object } item && item.TryGetProperty(key, out var v) ? Display(v) : "[" + key + "]";
+        }
+
+        if (ResourceRegex.Match(value) is { Success: true } rm)
+        {
+            return "[" + rm.Groups["key"].Value + "]";
+        }
+
+        return value == "{x:Null}" ? string.Empty : "{…}";
+    }
+
+    private static string Display(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString() ?? string.Empty,
+        JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => value.GetRawText() switch { "true" => "True", "false" => "False", var t => t },
+        JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
+        _ => value.ValueKind == JsonValueKind.Array ? $"[{value.GetArrayLength()} items]" : "{…}",
+    };
+
+    private string Classes()
+    {
+        var sb = new StringBuilder("tnd-pv tnd-pv-").Append(Element.Name.LocalName.ToLowerInvariant());
+        if (State.Selected == Element)
+        {
+            sb.Append(" tnd-pv-selected");
+        }
+
+        if (Resolve(Attr("IsVisible")) is "False" or "false")
+        {
+            sb.Append(" tnd-pv-hidden");
+        }
+
+        if (Resolve(Attr("IsEnabled")) is "False" or "false")
+        {
+            sb.Append(" tnd-pv-disabled");
+        }
+
+        if (HasAction)
+        {
+            sb.Append(" tnd-pv-action");
+        }
+
+        return sb.ToString();
+    }
+
+    private bool HasAction
+        => Element.Attribute(XName.Get("Action.Name", XamlNamespaces.XamlR)) is not null
+            || Element.Attribute("Command") is not null
+            || Element.Elements().Any(e => e.Name.LocalName.EndsWith(".GestureRecognizers", StringComparison.Ordinal) && e.HasElements);
+
+    private string? Tooltip()
+    {
+        var name = Element.Attribute(XName.Get("Name", XamlNamespaces.Xaml2009))?.Value;
+        var action = Element.Attribute(XName.Get("Action.Name", XamlNamespaces.XamlR))?.Value
+            ?? Element.Descendants().FirstOrDefault(e => e.Name.LocalName == "TapGestureRecognizer")?.Attribute(XName.Get("Action.Name", XamlNamespaces.XamlR))?.Value
+            ?? Attr("Command");
+        var parts = new List<string> { XamlDocumentModel.DisplayName(Element) };
+        if (name is not null)
+        {
+            parts.Add("#" + name);
+        }
+
+        if (action is not null)
+        {
+            parts.Add("→ " + action);
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    private string ControlSummary()
+        => string.Join("  ", Element.Attributes().Where(a => !a.IsNamespaceDeclaration).Take(4).Select(a => $"{a.Name.LocalName}={Resolve(a.Value)}"));
+
+    private string Style()
+    {
+        var css = new List<string>();
+        var local = Element.Name.LocalName;
+        Add(css, "margin", Thickness(Attr("Margin")));
+        Add(css, "padding", Thickness(Attr("Padding")));
+        Add(css, "background", Color(Attr("BackgroundColor") ?? (local == "BoxView" ? Attr("Color") : null) ?? (local is "Rectangle" or "Ellipse" ? Attr("Fill") : null)));
+        Add(css, "color", Color(Attr("TextColor")));
+        Add(css, "width", Px(Attr("WidthRequest")));
+        Add(css, "height", Px(Attr("HeightRequest")));
+        Add(css, "opacity", Number(Attr("Opacity")));
+        Add(css, "font-size", FontSize(Attr("FontSize")));
+        if (Attr("FontAttributes") is { } fa)
+        {
+            if (fa.Contains("Bold", StringComparison.Ordinal))
+            {
+                css.Add("font-weight:600");
+            }
+
+            if (fa.Contains("Italic", StringComparison.Ordinal))
+            {
+                css.Add("font-style:italic");
+            }
+        }
+
+        Add(css, "text-align", Attr("HorizontalTextAlignment") switch { "Center" => "center", "End" => "right", "Justify" => "justify", _ => null });
+        Add(css, "border-radius", Px(Attr("CornerRadius")?.Split(',')[0]));
+
+        if (local == "Border")
+        {
+            var stroke = Color(Attr("Stroke")) ?? "#c8c8c8";
+            var thickness = Px(Attr("StrokeThickness")) ?? "1px";
+            css.Add($"border:{thickness} solid {stroke}");
+            if (Attr("StrokeShape") is { } shape && Regex.Match(shape, @"RoundRectangle\s+(?<r>\d+)") is { Success: true } r)
+            {
+                css.Add($"border-radius:{r.Groups["r"].Value}px");
+            }
+        }
+        else if (local == "Frame")
+        {
+            css.Add($"border:1px solid {Color(Attr("BorderColor")) ?? "#d0d0d0"}");
+            css.Add($"border-radius:{Px(Attr("CornerRadius")) ?? "8px"}");
+            if (Attr("Padding") is null)
+            {
+                css.Add("padding:20px");
+            }
+        }
+
+        switch (local)
+        {
+            case "VerticalStackLayout" or "HorizontalStackLayout" or "StackLayout":
+                css.Add("display:flex");
+                css.Add("flex-direction:" + ChildAxis);
+                Add(css, "gap", Px(Attr("Spacing")));
+                break;
+            case "FlexLayout":
+                css.Add("display:flex");
+                css.Add("flex-direction:" + (Attr("Direction") switch { "Column" => "column", "ColumnReverse" => "column-reverse", "RowReverse" => "row-reverse", _ => "row" }));
+                css.Add("flex-wrap:" + (Attr("Wrap") switch { "Wrap" => "wrap", "Reverse" => "wrap-reverse", _ => "nowrap" }));
+                Add(css, "justify-content", Attr("JustifyContent") switch { "Center" => "center", "End" => "flex-end", "SpaceBetween" => "space-between", "SpaceAround" => "space-around", "SpaceEvenly" => "space-evenly", "Start" => "flex-start", _ => null });
+                Add(css, "align-items", Attr("AlignItems") switch { "Center" => "center", "End" => "flex-end", "Start" => "flex-start", "Stretch" => "stretch", _ => null });
+                break;
+            case "Grid":
+                css.Add("display:grid");
+                Add(css, "grid-template-rows", Tracks(Attr("RowDefinitions"), "RowDefinition", "Height"));
+                Add(css, "grid-template-columns", Tracks(Attr("ColumnDefinitions"), "ColumnDefinition", "Width"));
+                Add(css, "row-gap", Px(Attr("RowSpacing")));
+                Add(css, "column-gap", Px(Attr("ColumnSpacing")));
+                break;
+            case "ScrollView":
+                css.Add("overflow:auto");
+                break;
+            case "AbsoluteLayout":
+                css.Add("position:relative");
+                break;
+        }
+
+        if (InGrid)
+        {
+            var row = Int(Attr("Grid.Row")) ?? 0;
+            var col = Int(Attr("Grid.Column")) ?? 0;
+            var rowSpan = Int(Attr("Grid.RowSpan")) ?? 1;
+            var colSpan = Int(Attr("Grid.ColumnSpan")) ?? 1;
+            css.Add($"grid-row:{row + 1} / span {Math.Max(1, rowSpan)}");
+            css.Add($"grid-column:{col + 1} / span {Math.Max(1, colSpan)}");
+        }
+
+        var cross = ParentAxis == "row" ? Attr("VerticalOptions") : ParentAxis == "column" ? Attr("HorizontalOptions") : null;
+        Add(css, "align-self", Align(cross));
+        if (InGrid)
+        {
+            Add(css, "justify-self", Align(Attr("HorizontalOptions")));
+            Add(css, "align-self", Align(Attr("VerticalOptions")));
+        }
+
+        return string.Join(";", css);
+    }
+
+    private string SpanStyle(XElement span)
+    {
+        var css = new List<string>();
+        Add(css, "color", Color(span.Attribute("TextColor")?.Value));
+        Add(css, "font-size", FontSize(span.Attribute("FontSize")?.Value));
+        if (span.Attribute("FontAttributes")?.Value is { } fa && fa.Contains("Bold", StringComparison.Ordinal))
+        {
+            css.Add("font-weight:600");
+        }
+
+        return string.Join(";", css);
+    }
+
+    private string ProgressWidth()
+    {
+        var progress = double.TryParse(Resolve(Attr("Progress")), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) ? Math.Clamp(p, 0, 1) : 0.4;
+        return "width:" + (progress * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    }
+
+    private string? Tracks(string? attribute, string childName, string sizeAttribute)
+    {
+        IEnumerable<string>? sizes = null;
+        if (!string.IsNullOrWhiteSpace(attribute) && !attribute.TrimStart().StartsWith('{'))
+        {
+            sizes = attribute.Split(',', StringSplitOptions.TrimEntries);
+        }
+        else if (PropertyChild(childName + "s") is { } defs)
+        {
+            sizes = defs.Elements().Where(e => e.Name.LocalName == childName).Select(e => e.Attribute(sizeAttribute)?.Value ?? "*");
+        }
+
+        return sizes is null ? null : string.Join(' ', sizes.Select(Track));
+    }
+
+    private static string Track(string size) => size.Trim() switch
+    {
+        "Auto" or "auto" => "auto",
+        "*" => "minmax(0,1fr)",
+        var s when s.EndsWith('*') && double.TryParse(s[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var f) => $"minmax(0,{f.ToString(CultureInfo.InvariantCulture)}fr)",
+        var s when double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var px) => px.ToString(CultureInfo.InvariantCulture) + "px",
+        _ => "auto",
+    };
+
+    private static void Add(List<string> css, string property, string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            css.Add(property + ":" + value);
+        }
+    }
+
+    private static string? Align(string? options) => options switch
+    {
+        "Start" or "StartAndExpand" => "start",
+        "Center" or "CenterAndExpand" => "center",
+        "End" or "EndAndExpand" => "end",
+        "Fill" or "FillAndExpand" => "stretch",
+        _ => null,
+    };
+
+    private static string? Color(string? raw)
+    {
+        if (raw is null || !ColorRegex.IsMatch(raw.Trim()))
+        {
+            return null;
+        }
+
+        var value = raw.Trim();
+
+        // MAUI writes 8-digit colors as #AARRGGBB; CSS expects #RRGGBBAA.
+        return value.Length == 9 && value[0] == '#' ? "#" + value[3..] + value[1..3] : value;
+    }
+
+    private static string? Thickness(string? raw)
+    {
+        if (raw is null || !NumberListRegex.IsMatch(raw))
+        {
+            return null;
+        }
+
+        var p = raw.Split(',', StringSplitOptions.TrimEntries).Select(v => v + "px").ToArray();
+        return p.Length switch
+        {
+            1 => p[0],
+            2 => $"{p[1]} {p[0]}",
+            4 => $"{p[1]} {p[2]} {p[3]} {p[0]}",
+            _ => null,
+        };
+    }
+
+    private static string? Px(string? raw)
+        => raw is not null && double.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v >= 0 ? v.ToString(CultureInfo.InvariantCulture) + "px" : null;
+
+    private static string? Number(string? raw)
+        => raw is not null && double.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0, 1).ToString(CultureInfo.InvariantCulture) : null;
+
+    private static int? Int(string? raw) => int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    private static string? FontSize(string? raw) => raw?.Trim() switch
+    {
+        null => null,
+        "Micro" => "10px",
+        "Small" or "Caption" => "12px",
+        "Default" or "Body" => "14px",
+        "Medium" => "17px",
+        "Large" or "Subtitle" => "20px",
+        "Title" or "Header" => "26px",
+        var s => Px(s),
+    };
+}

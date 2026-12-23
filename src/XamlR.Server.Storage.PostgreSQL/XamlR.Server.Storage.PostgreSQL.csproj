@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Storage.PostgreSQL</RootNamespace>
+    <Description>PostgreSQL storage for XamlR screens (authoring XAML) via Npgsql: .AddPostgreSqlStorage(connectionString).</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <ProjectReference Include="..\XamlR.Server.Storage\XamlR.Server.Storage.csproj" />
+  </ItemGroup>
+</Project>

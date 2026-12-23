@@ -1,0 +1,97 @@
+<div class="tnd-field">
+    <span>@Title <span class="tnd-muted tnd-small">— @Hint</span></span>
+    <div class="tnd-chips">
+        @foreach (var item in Items.ToList())
+        {
+            <span class="tnd-chip">@item <button type="button" class="tnd-chip-x" title="Remove" @onclick="() => Remove(item)">✕</button></span>
+        }
+        <form class="tnd-inline-form" @onsubmit="Add" @onsubmit:preventDefault>
+            <input class="tnd-input tnd-input-small tnd-input-mono" placeholder="add…" @bind="_new" aria-label="Add to @Title" />
+        </form>
+    </div>
+    @if (Suggestions.Count > 0)
+    {
+        <div class="tnd-suggest">
+            <span class="tnd-warn tnd-small">Missing (@SuggestionLabel):</span>
+            @foreach (var s in Suggestions)
+            {
+                <button type="button" class="tnd-chip tnd-chip-suggest" @onclick="() => AddValue(s)">+ @s</button>
+            }
+            @if (Suggestions.Count > 1)
+            {
+                <button type="button" class="tnd-btn tnd-btn-small" @onclick="AddAll">Add all</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string? _new;
+
+    /// <summary>Label.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Short explanation.</summary>
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>List edited in place.</summary>
+    [Parameter, EditorRequired]
+    public List<string> Items { get; set; } = [];
+
+    /// <summary>Values suggested for adding.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    /// <summary>Why the suggestions are offered.</summary>
+    [Parameter]
+    public string SuggestionLabel { get; set; } = "suggested";
+
+    /// <summary>Raised after the list changed.</summary>
+    [Parameter]
+    public Action? OnChanged { get; set; }
+
+    private void Add()
+    {
+        foreach (var value in (_new ?? string.Empty).Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal))
+        {
+            if (!Items.Contains(value, StringComparer.Ordinal))
+            {
+                Items.Add(value);
+            }
+        }
+
+        _new = null;
+        OnChanged?.Invoke();
+    }
+
+    private void AddValue(string value)
+    {
+        if (!Items.Contains(value, StringComparer.Ordinal))
+        {
+            Items.Add(value);
+        }
+
+        OnChanged?.Invoke();
+    }
+
+    private void AddAll()
+    {
+        foreach (var s in Suggestions.ToList())
+        {
+            if (!Items.Contains(s, StringComparer.Ordinal))
+            {
+                Items.Add(s);
+            }
+        }
+
+        OnChanged?.Invoke();
+    }
+
+    private void Remove(string value)
+    {
+        Items.Remove(value);
+        OnChanged?.Invoke();
+    }
+}

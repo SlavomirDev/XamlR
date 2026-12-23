@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Storage</RootNamespace>
+    <Description>XamlR server storage abstraction: IXamlStore (screens and the resource pack as plain authoring XAML), optimistic concurrency, in-memory and file-system stores, and a relational base class. Database providers are separate packages (XamlR.Server.Storage.PostgreSQL, .MSSQL, .MySQL, .MongoDB, .S3).</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\XamlR.Protocol\XamlR.Protocol.csproj" />
+  </ItemGroup>
+</Project>

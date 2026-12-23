@@ -1,0 +1,91 @@
+@{
+    var key = XamlDocumentModel.KeyOf(Element);
+    var children = Element.Elements().Where(e => !AuthoringModel.IsAuthoringElement(e)).ToList();
+    var collapsed = Collapsed.Contains(key);
+    var isSelected = State.Selected == Element;
+    var isProperty = XamlDocumentModel.IsPropertyElement(Element);
+}
+<div class="tnd-node" role="treeitem" aria-selected="@isSelected" aria-expanded="@(children.Count > 0 ? (!collapsed).ToString().ToLowerInvariant() : null)">
+    <div class="@(isSelected ? "tnd-node-row tnd-selected" : "tnd-node-row")">
+        @if (children.Count > 0)
+        {
+            <button type="button" class="tnd-twisty" @onclick="() => Toggle(key)" aria-label="Expand or collapse">@(collapsed ? "▸" : "▾")</button>
+        }
+        else
+        {
+            <span class="tnd-twisty"></span>
+        }
+        <button type="button" class="@(isProperty ? "tnd-node-label tnd-node-prop" : Element.Name.NamespaceName == XamlNamespaces.Controls ? "tnd-node-label tnd-node-control" : "tnd-node-label")" disabled="@Stale" @onclick="() => State.Select(Element)">
+            <span class="tnd-node-name">@XamlDocumentModel.DisplayName(Element)</span>
+            @if (Summary(Element) is { Length: > 0 } summary)
+            {
+                <span class="tnd-node-summary">@summary</span>
+            }
+        </button>
+    </div>
+    @if (!collapsed && children.Count > 0)
+    {
+        <div class="tnd-node-children" role="group">
+            @foreach (var child in children)
+            {
+                <TreeNode @key="XamlDocumentModel.KeyOf(child) + child.Name" Element="child" State="State" Collapsed="Collapsed" Stale="Stale" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Element to show.</summary>
+    [Parameter, EditorRequired]
+    public XElement Element { get; set; } = default!;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    /// <summary>Keys of collapsed nodes (shared by the whole tree).</summary>
+    [Parameter, EditorRequired]
+    public HashSet<string> Collapsed { get; set; } = default!;
+
+    /// <summary>Whether the tree is out of sync with the text (selection disabled).</summary>
+    [Parameter]
+    public bool Stale { get; set; }
+
+    private void Toggle(string key)
+    {
+        if (!Collapsed.Remove(key))
+        {
+            Collapsed.Add(key);
+        }
+    }
+
+    private static string Summary(XElement element)
+    {
+        var name = element.Attribute(XName.Get("Name", XamlNamespaces.Xaml2009))?.Value;
+        var key = element.Attribute(XName.Get("Key", XamlNamespaces.Xaml2009))?.Value;
+        var text = element.Attribute("Text")?.Value ?? element.Attribute("Content")?.Value ?? element.Attribute("Placeholder")?.Value;
+        var action = element.Attribute(XName.Get("Action.Name", XamlNamespaces.XamlR))?.Value;
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(name))
+        {
+            parts.Add("#" + name);
+        }
+
+        if (!string.IsNullOrEmpty(key))
+        {
+            parts.Add("key " + key);
+        }
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            parts.Add("\"" + (text.Length > 24 ? text[..24] + "…" : text) + "\"");
+        }
+
+        if (!string.IsNullOrEmpty(action))
+        {
+            parts.Add("→ " + action);
+        }
+
+        return string.Join(" ", parts);
+    }
+}

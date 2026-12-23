@@ -1,0 +1,28 @@
+<div class="tnd-preview-wrap">
+    <p class="tnd-preview-note">
+        <strong>Approximate preview.</strong> An HTML sketch of the layout filled with <code>xr:Values</code> and the data
+        sources' sample JSON — fonts, native controls, measuring and styles differ on devices. Click an element to select it.
+    </p>
+    @if (!State.Xaml.IsInSync)
+    {
+        <p class="tnd-banner tnd-banner-error">The XAML text has a syntax error; showing the last valid tree.</p>
+    }
+    <div class="tnd-device">
+        @if (State.Meta.Title is { Length: > 0 } title)
+        {
+            <div class="tnd-device-title">@title</div>
+        }
+        <div class="tnd-device-screen">
+            @if (State.Xaml.Root is { } root)
+            {
+                <PreviewNode Element="root" State="State" ParentAxis="column" />
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+}

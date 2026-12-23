@@ -1,0 +1,130 @@
+@using System.Text.Json
+<div class="tnd-form">
+    <p class="tnd-muted">
+        Initial values, stored in the root's <code>&lt;xr:Values&gt;</code> block (<code>xr:Value Key Type Value</code>).
+        Keys must not contain dots. <code>json</code> values may be objects or arrays (arrays of objects feed
+        <code>CollectionView</code> item templates via <code>{Binding [field]}</code>).
+    </p>
+    <table class="tnd-table tnd-rules">
+        <thead><tr><th>Key</th><th>Type</th><th>Value</th><th></th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var index = i;
+                var problem = Problem(row);
+                <tr>
+                    <td><input class="tnd-input tnd-input-mono" value="@row.Key" disabled="@Disabled" @onchange="e => { row.Key = e.Value?.ToString() ?? string.Empty; Commit(); }" /></td>
+                    <td>
+                        <select class="tnd-input" value="@(row.Type ?? "string")" disabled="@Disabled" @onchange="e => { row.Type = e.Value?.ToString(); Commit(); }">
+                            @foreach (var type in AuthoringModel.ValueTypes)
+                            {
+                                <option value="@type">@type</option>
+                            }
+                        </select>
+                    </td>
+                    <td>
+                        <input class="tnd-input tnd-input-mono @(problem is null ? string.Empty : "tnd-input-bad")" value="@row.Value" disabled="@(Disabled || row.Type == "null")" @oninput="e => row.Value = e.Value?.ToString() ?? string.Empty" @onchange="Commit" />
+                        @if (problem is not null)
+                        {
+                            <div class="tnd-error tnd-small">@problem</div>
+                        }
+                    </td>
+                    <td><button type="button" class="tnd-icon-btn tnd-danger" title="Delete value" disabled="@Disabled" @onclick="() => { _rows.RemoveAt(index); Commit(); }">✕</button></td>
+                </tr>
+            }
+            @if (_rows.Count == 0)
+            {
+                <tr><td colspan="4" class="tnd-muted">No values in &lt;xr:Values&gt;.</td></tr>
+            }
+        </tbody>
+    </table>
+    <div class="tnd-row">
+        <button type="button" class="tnd-btn" disabled="@Disabled" @onclick="Add">+ Add value</button>
+        @if (MissingKeys.Count > 0)
+        {
+            <span class="tnd-warn tnd-small">Bound but without a value or data source:</span>
+            @foreach (var key in MissingKeys)
+            {
+                <button type="button" class="tnd-chip tnd-chip-suggest" disabled="@Disabled" @onclick="() => AddKey(key)">+ @key</button>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private List<Row> _rows = [];
+    private int _loadedRevision = -1;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    private bool Disabled => !State.Xaml.IsInSync;
+
+    private List<string> MissingKeys
+        => State.Xaml.BindingKeys()
+            .Where(k => _rows.All(r => r.Key != k)
+                && State.Compiled.DataSources.All(d => d.Key != k)
+                && State.Compiled.Rules.All(r => r.Kind != RuleKind.Calc || r.Target != k))
+            .ToList();
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (State.Xaml.Revision != _loadedRevision && State.Xaml.Root is { } root)
+        {
+            _rows = AuthoringModel.GetValues(root).Select(v => new Row { Key = v.Key, Type = v.Type, Value = v.Value }).ToList();
+            _loadedRevision = State.Xaml.Revision;
+        }
+    }
+
+    private static string? Problem(Row row)
+    {
+        switch (row.Type)
+        {
+            case "number" when !decimal.TryParse(row.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _):
+                return "Not a number.";
+            case "bool" when row.Value is not ("true" or "false" or "True" or "False"):
+                return "Use true or false.";
+            case "json":
+                try
+                {
+                    using var _ = JsonDocument.Parse(row.Value);
+                    return null;
+                }
+                catch (JsonException ex)
+                {
+                    return ex.Message;
+                }
+
+            default:
+                return null;
+        }
+    }
+
+    private void Commit()
+    {
+        if (!Disabled)
+        {
+            State.EditDocument(m => AuthoringModel.SetValues(m, _rows.Select(r => new ValueEntry(r.Key, r.Type, r.Value))));
+        }
+    }
+
+    private void Add() => AddKey("key" + (_rows.Count + 1));
+
+    private void AddKey(string key)
+    {
+        _rows.Add(new Row { Key = key, Type = "string", Value = string.Empty });
+        Commit();
+    }
+
+    private sealed class Row
+    {
+        public string Key { get; set; } = string.Empty;
+
+        public string? Type { get; set; }
+
+        public string Value { get; set; } = string.Empty;
+    }
+}

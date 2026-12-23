@@ -1,0 +1,29 @@
+@page "/admin/screens/{*Id}"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject NavigationManager Navigation
+
+<PageTitle>@Id · XamlR admin</PageTitle>
+
+<DesignerManifestProvider AllowOffline="false">
+    <ChildContent>
+        <ScreenEditor ScreenId="@Id" NewTitle="@Title" OnClose="Back" OnDeleted="_ => Back()" />
+    </ChildContent>
+    <UnauthorizedContent>
+        <section class="tnd-center-card">
+            <h2>Session expired</h2>
+            <p><a href="/admin/login?returnUrl=/admin">Sign in again</a></p>
+        </section>
+    </UnauthorizedContent>
+</DesignerManifestProvider>
+
+@code {
+    /// <summary>Screen id from the route (may contain '/').</summary>
+    [Parameter]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Title for a screen that does not exist yet.</summary>
+    [SupplyParameterFromQuery(Name = "title")]
+    public string? Title { get; set; }
+
+    private void Back() => Navigation.NavigateTo("/admin");
+}

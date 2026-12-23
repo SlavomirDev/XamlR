@@ -1,0 +1,19 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:xr="http://schemas.xamlr.dev/xaml/2026">
+  <Border x:Name="card" Padding="24" StrokeThickness="0" VerticalOptions="Center"
+          xr:Animate.Appear="FadeIn(ms=250) &amp; SlideIn(Up, 24, ms=300, ease=CubicOut)"
+          xr:Animate.OnChange="Shake(ms=360)" xr:Animate.When="{Binding Values[attempt]}">
+    <VerticalStackLayout Spacing="12">
+      <Label Text="{{ Title }}" Style="{StaticResource TitleLabel}" HorizontalOptions="Center" />
+      <Label Text="{{ Hint }}" Style="{StaticResource HintLabel}" HorizontalOptions="Center" />
+      <Entry Placeholder="Email" Keyboard="Email" AutomationId="email"
+             Text="{Binding Values[email], Mode=TwoWay}" />
+      <Entry Placeholder="Password" IsPassword="True" AutomationId="password"
+             Text="{Binding Values[password], Mode=TwoWay}"
+             xr:Action.Name="auth.login" />
+      <Label Text="{Binding Values[error]}" Style="{StaticResource ErrorLabel}" AutomationId="error" />
+      <Button Text="Sign in" Style="{StaticResource PrimaryButton}" AutomationId="login" xr:Action.Name="auth.login" />
+    </VerticalStackLayout>
+  </Border>
+</ContentView>

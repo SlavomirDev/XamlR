@@ -1,0 +1,386 @@
+@inject DesignerSession Session
+@implements IDisposable
+
+@if (_state is null)
+{
+    <section class="tnd-center-card">
+        @if (_loadError is not null)
+        {
+            <h2>Cannot open '@ScreenId'</h2>
+            <p class="tnd-error">@_loadError</p>
+            @if (OnClose.HasDelegate)
+            {
+                <button type="button" class="tnd-btn" @onclick="OnClose">← Back</button>
+            }
+        }
+        else
+        {
+            <p>Loading '@ScreenId'…</p>
+        }
+    </section>
+}
+else
+{
+    <div class="tnd-editor">
+        <div class="tnd-toolbar">
+            @if (OnClose.HasDelegate)
+            {
+                <button type="button" class="tnd-btn tnd-btn-quiet" @onclick="OnClose" title="Back">←</button>
+            }
+            <code class="tnd-screen-id">@_state.Id</code>
+            <span class="tnd-toolbar-title">@_state.Meta.Title</span>
+            @if (_state.IsNew)
+            {
+                <span class="tnd-badge tnd-badge-draft">new</span>
+            }
+            else
+            {
+                <span class="tnd-badge tnd-badge-published" title="@StoredTitle">v@(_state.Meta.Version)</span>
+            }
+            @if (_state.IsDirty)
+            {
+                <span class="tnd-badge tnd-badge-dirty">modified</span>
+            }
+            <span class="tnd-spacer"></span>
+            <button type="button" class="tnd-btn tnd-btn-quiet" @onclick="_state.Undo" disabled="@(!_state.Xaml.CanUndo)" title="Undo">↶</button>
+            <button type="button" class="tnd-btn tnd-btn-quiet" @onclick="_state.Redo" disabled="@(!_state.Xaml.CanRedo)" title="Redo">↷</button>
+            @if (!_state.IsNew)
+            {
+                @if (_confirmDelete)
+                {
+                    <span class="tnd-warn tnd-small">Delete '@_state.Id' for all apps?</span>
+                    <button type="button" class="tnd-btn tnd-btn-danger" @onclick="DeleteAsync" disabled="@(_state.IsBusy || Session.IsOffline)">Delete</button>
+                    <button type="button" class="tnd-btn" @onclick="() => _confirmDelete = false">Keep</button>
+                }
+                else
+                {
+                    <button type="button" class="tnd-btn tnd-btn-danger" @onclick="() => _confirmDelete = true" disabled="@(_state.IsBusy || Session.IsOffline)">Delete</button>
+                }
+            }
+            <button type="button" class="tnd-btn tnd-btn-primary" @onclick="SaveAsync" disabled="@(!CanSave)" title="@SaveTitle">@(_state.IsNew ? "Create" : "Save")</button>
+        </div>
+
+        @if (_state.StatusMessage is not null)
+        {
+            <div class="tnd-status">@(_state.IsBusy ? "Working… " : string.Empty)@_state.StatusMessage</div>
+        }
+        @if (_state.HasConflict)
+        {
+            <div class="tnd-banner tnd-banner-error tnd-row" role="alert">
+                @if (_state.Conflict is { } current)
+                {
+                    <span>Conflict: the server has v@(AuthoringXaml.ReadMeta(current.Xaml).Version), saved @current.UpdatedAt.ToLocalTime().ToString("g")@(current.UpdatedBy is null ? string.Empty : " by " + current.UpdatedBy), after you opened this screen.</span>
+                    <button type="button" class="tnd-btn tnd-btn-small" @onclick="_state.TakeServerVersion">Load theirs (discard mine)</button>
+                }
+                else
+                {
+                    <span>Conflict: the screen changed on the server after you opened it.</span>
+                }
+                <button type="button" class="tnd-btn tnd-btn-small tnd-btn-danger" @onclick="OverwriteAsync" disabled="@(!_state.Report.IsValid || _state.IsBusy)">Overwrite with mine</button>
+            </div>
+        }
+        @if (_state.ServerReport is not null)
+        {
+            <ReportPanel Title="The server rejected the screen (HTTP 422)" Report="_state.ServerReport" OnSelect="d => SelectDiagnostic(d, false)" OnDismiss="_state.DismissServerReport" />
+        }
+
+        <div class="tnd-workspace">
+            <aside class="tnd-left">
+                <Palette State="_state" OnInsert="Insert" OnWrap="Wrap" />
+                <ElementTree State="_state" />
+            </aside>
+
+            <section class="tnd-center">
+                <div class="tnd-tabs" role="tablist">
+                    @foreach (var tab in Enum.GetValues<EditorTab>())
+                    {
+                        var current = tab;
+                        <button type="button" role="tab" class="@(_tab == current ? "tnd-tab tnd-active" : "tnd-tab")" @onclick="() => _tab = current">@TabTitle(current)</button>
+                    }
+                </div>
+                <div class="tnd-tab-body">
+                    @switch (_tab)
+                    {
+                        case EditorTab.Preview:
+                            <XamlPreview State="_state" />
+                            break;
+                        case EditorTab.Xaml:
+                            <XamlTextEditor @ref="_textEditor" State="_state" />
+                            break;
+                        case EditorTab.Meta:
+                            <MetaEditor State="_state" Platforms="Session.Options.Platforms" />
+                            break;
+                        case EditorTab.Rules:
+                            <RulesEditor State="_state" />
+                            break;
+                        case EditorTab.Values:
+                            <ValuesEditor State="_state" />
+                            break;
+                        case EditorTab.Data:
+                            <DataEditor State="_state" />
+                            break;
+                    }
+                </div>
+            </section>
+
+            <aside class="tnd-right">
+                <PropertyGrid State="_state" />
+            </aside>
+        </div>
+
+        <DiagnosticsList Report="_state.Report" OnSelect="d => SelectDiagnostic(d, true)" />
+    </div>
+}
+
+@code {
+    private enum EditorTab
+    {
+        Preview,
+        Xaml,
+        Meta,
+        Rules,
+        Values,
+        Data,
+    }
+
+    private ScreenEditorState? _state;
+    private string? _loadError;
+    private EditorTab _tab = EditorTab.Preview;
+    private XamlTextEditor? _textEditor;
+    private (int Line, int Position)? _pendingLine;
+    private bool _confirmDelete;
+    private string? _loadedId;
+
+    /// <summary>Screen id to edit (created on first save when it does not exist).</summary>
+    [Parameter, EditorRequired]
+    public string ScreenId { get; set; } = string.Empty;
+
+    /// <summary>Title for a screen that does not exist yet (written to <c>xr:Meta.Title</c>).</summary>
+    [Parameter]
+    public string? NewTitle { get; set; }
+
+    /// <summary>Raised after a successful save with the stored record.</summary>
+    [Parameter]
+    public EventCallback<ScreenRecord> OnSaved { get; set; }
+
+    /// <summary>Raised after the screen was deleted.</summary>
+    [Parameter]
+    public EventCallback<string> OnDeleted { get; set; }
+
+    /// <summary>Back/close (the button is hidden when not set).</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private bool CanSave => _state is { CanSave: true } && !Session.IsOffline;
+
+    private string StoredTitle => _state?.Record is { } r
+        ? "Stored " + r.UpdatedAt.ToLocalTime().ToString("g") + (r.UpdatedBy is null ? string.Empty : " by " + r.UpdatedBy)
+        : string.Empty;
+
+    private string SaveTitle => Session.IsOffline ? "Offline"
+        : _state!.HasErrors ? "Fix the errors below first; nothing invalid is sent to the server"
+        : _state.IsNew ? "Create the screen (live immediately)"
+        : _state.IsDirty ? "Replace the stored screen (live immediately, no history)" : "No changes";
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == ScreenId)
+        {
+            return;
+        }
+
+        _loadedId = ScreenId;
+        _loadError = null;
+        if (_state is not null)
+        {
+            _state.Changed -= OnStateChanged;
+            _state = null;
+        }
+
+        if (!ScreenIds.IsValid(ScreenId))
+        {
+            _loadError = $"'{ScreenId}' is not a valid screen id.";
+            return;
+        }
+
+        if (!await Session.EnsureLoadedAsync() || Session.Catalog is null)
+        {
+            _loadError = Session.Error ?? "The designer manifest is not available.";
+            return;
+        }
+
+        ScreenRecord? record = null;
+        if (!Session.IsOffline)
+        {
+            try
+            {
+                record = await Session.Client.GetScreenAsync(ScreenId);
+            }
+            catch (XamlRManagementException ex)
+            {
+                _loadError = ex.Message;
+                return;
+            }
+        }
+
+        _state = new ScreenEditorState(Session.Catalog, ScreenId, record, NewTitle ?? NewScreenDialog.Humanize(ScreenId));
+        _state.Changed += OnStateChanged;
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingLine is { } target && _textEditor is not null)
+        {
+            _pendingLine = null;
+            await _textEditor.SelectLineAsync(target.Line, target.Position);
+        }
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Insert(PaletteItem item)
+    {
+        var state = _state!;
+        if (!state.Xaml.IsInSync)
+        {
+            return;
+        }
+
+        var selected = state.Selected ?? state.Xaml.Root!;
+        if (AuthoringModel.IsAuthoringElement(selected))
+        {
+            selected = state.Xaml.Root!;
+        }
+
+        // A root that holds a single content element (besides xr:* blocks) and takes no more children: insert into that element.
+        if (selected.Parent is null && item.Kind != PaletteItemKind.PropertyElement && !CanTakeChild(selected)
+            && selected.Elements().Where(AuthoringModel.IsContentElement).ToList() is [var content])
+        {
+            selected = content;
+        }
+
+        if (item.Kind == PaletteItemKind.PropertyElement)
+        {
+            state.Edit(m => m.AddChild(selected, item.Name, 0));
+            return;
+        }
+
+        if (CanTakeChild(selected))
+        {
+            state.Edit(m => m.AddChild(selected, item.Name));
+        }
+        else if (selected.Parent is { } parent)
+        {
+            var index = selected.ElementsBeforeSelf().Count() + 1;
+            state.Edit(m => m.AddChild(parent, item.Name, index));
+        }
+    }
+
+    private void Wrap(PaletteItem item)
+    {
+        var state = _state!;
+        if (state.Xaml.IsInSync && state.Selected is { Parent: not null } selected && AuthoringModel.IsContentElement(selected))
+        {
+            state.Edit(m => m.Wrap(selected, item.Name));
+        }
+    }
+
+    private static bool CanTakeChild(XElement element)
+    {
+        var contentChildren = element.Elements().Count(AuthoringModel.IsContentElement);
+        return ElementCatalog.GetChildPolicy(element.Name) switch
+        {
+            ChildPolicy.Many => true,
+            ChildPolicy.Single => contentChildren == 0,
+            _ => false,
+        };
+    }
+
+    private void SelectDiagnostic(XamlDiagnostic diagnostic, bool showText)
+    {
+        var code = diagnostic.Code;
+        if (code.StartsWith("rule/", StringComparison.Ordinal) || code.StartsWith("authoring/rule", StringComparison.Ordinal) || code.StartsWith("authoring/expression", StringComparison.Ordinal))
+        {
+            _tab = EditorTab.Rules;
+        }
+        else if (code.StartsWith("authoring/value", StringComparison.Ordinal))
+        {
+            _tab = EditorTab.Values;
+        }
+        else if (code.StartsWith("authoring/data", StringComparison.Ordinal) || code == "designer/data-source")
+        {
+            _tab = EditorTab.Data;
+        }
+        else if (code.StartsWith("authoring/meta", StringComparison.Ordinal) || code.StartsWith("meta/", StringComparison.Ordinal))
+        {
+            _tab = EditorTab.Meta;
+        }
+
+        if (diagnostic.Line <= 0)
+        {
+            return;
+        }
+
+        _state!.SelectDiagnostic(diagnostic);
+        if (showText || _tab == EditorTab.Xaml)
+        {
+            _tab = EditorTab.Xaml;
+            _pendingLine = (diagnostic.Line, diagnostic.Position);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var wasNew = _state!.IsNew;
+        if (await _state.SaveAsync(Session.Client) == EditorOperationStatus.Succeeded)
+        {
+            if (wasNew)
+            {
+                // The manifest lists screen ids; refresh it so lists and pickers know the new screen.
+                await Session.LoadManifestAsync();
+            }
+
+            await OnSaved.InvokeAsync(_state.Record!);
+        }
+    }
+
+    private async Task OverwriteAsync()
+    {
+        if (await _state!.OverwriteAsync(Session.Client) == EditorOperationStatus.Succeeded)
+        {
+            await OnSaved.InvokeAsync(_state.Record!);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirmDelete = false;
+        if (await _state!.DeleteAsync(Session.Client) == EditorOperationStatus.Succeeded)
+        {
+            await Session.LoadManifestAsync();
+            await OnDeleted.InvokeAsync(_state.Id);
+        }
+    }
+
+    private string TabTitle(EditorTab tab) => tab switch
+    {
+        EditorTab.Preview => "Preview",
+        EditorTab.Xaml => _state!.Xaml.IsInSync ? "XAML" : "XAML ⚠",
+        EditorTab.Meta => "Metadata",
+        EditorTab.Rules => $"Rules ({_state!.Compiled.Rules.Count})",
+        EditorTab.Values => $"Values ({_state!.Compiled.Values.Count})",
+        EditorTab.Data => $"Data ({_state!.Compiled.DataSources.Count})",
+        _ => tab.ToString(),
+    };
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_state is not null)
+        {
+            _state.Changed -= OnStateChanged;
+        }
+    }
+}

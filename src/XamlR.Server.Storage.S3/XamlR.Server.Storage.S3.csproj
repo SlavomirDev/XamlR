@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Storage.S3</RootNamespace>
+    <Description>Amazon S3 (and S3-compatible: MinIO, Yandex Object Storage, ...) storage for XamlR screens (authoring XAML) via AWSSDK.S3: .AddS3Storage(o => o.BucketName = ...).</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" />
+    <ProjectReference Include="..\XamlR.Server.Storage\XamlR.Server.Storage.csproj" />
+  </ItemGroup>
+</Project>

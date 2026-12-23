@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Management.Client</RootNamespace>
+    <Description>Typed HttpClient for the XamlR management API: read the designer manifest, validate, save, publish and archive screen templates and resource packs. Used by the XamlR designer and by CI scripts.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\XamlR.Protocol\XamlR.Protocol.csproj" />
+    <!-- Required by AddXamlRManagementClient. The version is pinned in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XamlR.Designer.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+@* Static router for /admin: the login page renders on the server; the designer pages come from
+   XamlR.Sample.Admin.Client and run in WebAssembly (their own @rendermode). *@
+<Router AppAssembly="typeof(App).Assembly" AdditionalAssemblies="new[] { AdminClientAssembly.Assembly }">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(AdminLayout)" />
+    </Found>
+</Router>

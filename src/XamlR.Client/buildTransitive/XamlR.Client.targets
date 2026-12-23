@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Imported automatically by NuGet into every project that references XamlR.Client (directly or transitively).
+    Roots the types that server-driven XAML can reach through the runtime XAML loader, so trimmed/NativeAOT apps keep them
+    without app-side configuration. See XamlR.Client.ILLink.Descriptors.xml for the rationale.
+  -->
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="$(MSBuildThisFileDirectory)XamlR.Client.ILLink.Descriptors.xml" />
+  </ItemGroup>
+</Project>

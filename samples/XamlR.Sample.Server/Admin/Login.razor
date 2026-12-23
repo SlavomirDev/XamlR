@@ -1,0 +1,68 @@
+@page "/admin/login"
+@attribute [AllowAnonymous]
+@using System.Security.Claims
+@using System.Security.Cryptography
+@using System.Text
+@using Microsoft.AspNetCore.Authentication
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · XamlR admin</PageTitle>
+
+<section class="tnd-center-card">
+    <h2>Sign in to the XamlR admin</h2>
+    <p class="tnd-muted">Development only. Enter the management API key (<code>@ManagementApiKeyHandler.ConfigurationKey</code>). It is checked once on the server; the browser keeps only an HttpOnly session cookie.</p>
+    <EditForm Model="Input" FormName="admin-login" OnSubmit="SignInAsync">
+        <label class="tnd-field">
+            <span>API key</span>
+            <InputText type="password" class="tnd-input" @bind-Value="Input.ApiKey" autocomplete="current-password" />
+        </label>
+        @if (_error is not null)
+        {
+            <p class="tnd-error">@_error</p>
+        }
+        <button type="submit" class="tnd-btn tnd-btn-primary">Sign in</button>
+    </EditForm>
+</section>
+
+@code {
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Input ??= new();
+
+    /// <summary>Current request (static server rendering).</summary>
+    [CascadingParameter]
+    public HttpContext? HttpContext { get; set; }
+
+    /// <summary>Form data.</summary>
+    [SupplyParameterFromForm]
+    public LoginInput Input { get; set; } = default!;
+
+    /// <summary>Where to go after signing in (only local /admin paths are honoured).</summary>
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private async Task SignInAsync()
+    {
+        var expected = Configuration[ManagementApiKeyHandler.ConfigurationKey];
+        var provided = Input?.ApiKey ?? string.Empty;
+        if (string.IsNullOrEmpty(expected) || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(expected)))
+        {
+            _error = string.IsNullOrEmpty(expected) ? "No management API key is configured on the server." : "Wrong API key.";
+            return;
+        }
+
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "admin"), new Claim(ClaimTypes.Name, "admin")], SampleAdminExtensions.CookieScheme);
+        await HttpContext!.SignInAsync(SampleAdminExtensions.CookieScheme, new ClaimsPrincipal(identity));
+        var target = ReturnUrl is { } url && url.StartsWith(SampleAdminExtensions.PathBase, StringComparison.Ordinal) && !url.StartsWith("//", StringComparison.Ordinal) ? url : SampleAdminExtensions.PathBase;
+        Navigation.NavigateTo(target, forceLoad: true);
+    }
+
+    /// <summary>Login form model.</summary>
+    public sealed class LoginInput
+    {
+        /// <summary>Management API key.</summary>
+        public string? ApiKey { get; set; }
+    }
+}

@@ -1,0 +1,51 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <Authors>XamlR contributors</Authors>
+    <Product>XamlR</Product>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- Root of the repo, used by projects to find shared files. -->
+    <XamlRRoot>$(MSBuildThisFileDirectory)</XamlRRoot>
+  </PropertyGroup>
+
+  <!-- Libraries under src/: packable, documented, trimming/AOT analyzers on where the TFM supports it. -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('\src\')) Or $(MSBuildProjectDirectory.Contains('/src/'))">
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- NuGet metadata shared by every package. To publish, bump <Version> above in a pull request:
+       CI pushes the packages to nuget.org after the merge to main (.github/workflows/ci.yml). -->
+  <PropertyGroup>
+    <Copyright>Copyright (c) XamlR contributors</Copyright>
+    <PackageTags>maui;dotnet-maui;server-driven-ui;sdui;xaml;aspnetcore;signalr</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <!-- Source Link: the repository URL and commit are taken from git, so they are correct in any fork. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <PackageProjectUrl>$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY)</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectDirectory.Contains('\src\')) Or $(MSBuildProjectDirectory.Contains('/src/'))">
+    <!-- The NuGet page shows src/README.md: no relative links or diagrams, nuget.org cannot render them. -->
+    <None Include="$(MSBuildThisFileDirectory)src\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+  <PropertyGroup Condition="($(MSBuildProjectDirectory.Contains('\src\')) Or $(MSBuildProjectDirectory.Contains('/src/'))) And $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('\tests\')) Or $(MSBuildProjectDirectory.Contains('/tests/')) Or $(MSBuildProjectDirectory.Contains('\samples\')) Or $(MSBuildProjectDirectory.Contains('/samples/'))">
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

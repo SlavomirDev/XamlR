@@ -1,0 +1,36 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:xr="http://schemas.xamlr.dev/xaml/2026">
+  <ScrollView>
+    <VerticalStackLayout Padding="16" Spacing="12">
+      <Label Text="{{ Title }}" Style="{StaticResource TitleLabel}" />
+{{~ for i in Indexes ~}}
+      <Grid ColumnDefinitions="*,44,40,44" ColumnSpacing="8" AutomationId="item{{ i }}">
+        <VerticalStackLayout Grid.Column="0" VerticalOptions="Center">
+          <Label Text="{Binding Values[name{{ i }}]}" FontSize="16" />
+          <Label Text="{Binding Values[price{{ i }}], StringFormat='{0:0.00}'}" FontSize="13" TextColor="Gray" />
+          <Label Text="{Binding Values[qty{{ i }}:error]}" FontSize="12" TextColor="Red" />
+        </VerticalStackLayout>
+        <Button Grid.Column="1" Text="-" AutomationId="minus{{ i }}"
+                xr:Action.Optimistic="local.inc" xr:Action.OptimisticParameter="qty{{ i }},-1"
+                xr:Action.Name="cart.setQty" xr:Action.Parameter="qty{{ i }}" xr:Action.Debounce="300" />
+        <Label Grid.Column="2" Text="{Binding Values[qty{{ i }}]}" FontSize="18"
+               HorizontalTextAlignment="Center" VerticalOptions="Center" AutomationId="qty{{ i }}" />
+        <Button Grid.Column="3" Text="+" AutomationId="plus{{ i }}"
+                xr:Action.Optimistic="local.inc" xr:Action.OptimisticParameter="qty{{ i }},1"
+                xr:Action.Name="cart.setQty" xr:Action.Parameter="qty{{ i }}" xr:Action.Debounce="300" />
+      </Grid>
+{{~ end ~}}
+      <HorizontalStackLayout Spacing="8">
+        <Label Text="Total:" FontSize="20" FontAttributes="Bold" />
+        <Label Text="{Binding Values[total], StringFormat='{0:0.00}'}" FontSize="20" FontAttributes="Bold" AutomationId="total" />
+      </HorizontalStackLayout>
+      <Label Text="{Binding Values[error]}" Style="{StaticResource ErrorLabel}" AutomationId="error" />
+      <Button x:Name="checkoutButton" Text="Checkout" Style="{StaticResource PrimaryButton}" AutomationId="checkout" xr:Action.Name="cart.checkout" />
+      <Button Text="Server clock (InteractiveServer)" AutomationId="clock" xr:Action.Name="nav.push" xr:Action.Parameter="clock" />
+      <Button Text="Wishlist" AutomationId="wishlist" xr:Action.Name="nav.push" xr:Action.Parameter="wishlist" />
+      <Button Text="Profile" AutomationId="profile" xr:Action.Name="nav.push" xr:Action.Parameter="profile" />
+      <Button Text="Catalog (Screens/Catalog.xaml)" AutomationId="catalog" xr:Action.Name="nav.push" xr:Action.Parameter="catalog" />
+    </VerticalStackLayout>
+  </ScrollView>
+</ContentView>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.Maui.Controls" />
+    <ProjectReference Include="..\..\src\XamlR.Client\XamlR.Client.csproj" />
+    <ProjectReference Include="..\..\samples\XamlR.Sample.Controls\XamlR.Sample.Controls.csproj" />
+    <!-- In a package consumer the generator comes with XamlR.Client; in the repo it is referenced as an analyzer. -->
+    <ProjectReference Include="..\..\src\XamlR.Client.Generators\XamlR.Client.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,33 @@
+<div class="tnd-panel tnd-tree">
+    <div class="tnd-panel-head">
+        <span>Elements</span>
+        <span class="tnd-spacer"></span>
+        @{
+            var selected = State.Selected;
+            var editable = State.Xaml.IsInSync && selected?.Parent is not null;
+        }
+        <button type="button" class="tnd-icon-btn" title="Move up" disabled="@(!editable || selected!.ElementsBeforeSelf().FirstOrDefault() is null)" @onclick="() => State.Edit(m => m.MoveUp(State.Selected!))">↑</button>
+        <button type="button" class="tnd-icon-btn" title="Move down" disabled="@(!editable || selected!.ElementsAfterSelf().FirstOrDefault() is null)" @onclick="() => State.Edit(m => m.MoveDown(State.Selected!))">↓</button>
+        <button type="button" class="tnd-icon-btn" title="Duplicate (without x:Name)" disabled="@(!editable)" @onclick="() => State.Edit(m => m.Duplicate(State.Selected!))">⧉</button>
+        <button type="button" class="tnd-icon-btn" title="Unwrap (replace by its children)" disabled="@(!editable || !selected!.HasElements)" @onclick="() => State.Edit(m => m.Unwrap(State.Selected!))">⇱</button>
+        <button type="button" class="tnd-icon-btn tnd-danger" title="Delete" disabled="@(!editable)" @onclick="() => State.Edit(m => m.Delete(State.Selected!))">✕</button>
+    </div>
+    <div class="tnd-tree-body" role="tree">
+        @if (State.Xaml.Root is { } root)
+        {
+            <TreeNode Element="root" State="State" Collapsed="_collapsed" Stale="!State.Xaml.IsInSync" />
+        }
+        @if (!State.Xaml.IsInSync)
+        {
+            <p class="tnd-muted tnd-small">Showing the last valid tree; the XAML text has a syntax error.</p>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+}
