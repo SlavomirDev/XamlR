@@ -68,7 +68,8 @@ jobs:
           Write-Host "Version: $version"
 
       - name: Restore
-        run: dotnet restore XamlR.slnx
+        # Release changes what is restored: trimming and the second Mac Catalyst architecture.
+        run: dotnet restore XamlR.slnx -p:Configuration=Release
 
       - name: Build
         run: dotnet build XamlR.slnx -c Release --no-restore

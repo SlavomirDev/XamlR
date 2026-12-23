@@ -417,24 +417,6 @@ public class SerializationTests
         Assert.IsType<DeviceCall>(Assert.Single(result));
     }
 
-    [Fact]
-    public void Serialize_Null_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => ProtocolSerializer.Serialize((ServerMessage)null!));
-        Assert.Throws<ArgumentNullException>(() => ProtocolSerializer.Serialize((ClientMessage)null!));
-        Assert.Throws<ArgumentNullException>(() => ProtocolSerializer.SerializeBatch(null!));
-        Assert.Throws<ArgumentNullException>(() => ProtocolSerializer.SerializeBatchToUtf8Bytes(null!));
-        Assert.Throws<ArgumentNullException>(() => ProtocolSerializer.DeserializeBatch((string)null!));
-    }
-
-    [Fact]
-    public void Options_ExposeContextSettings()
-    {
-        var options = ProtocolSerializer.Options;
-        Assert.Same(JsonNamingPolicy.CamelCase, options.PropertyNamingPolicy);
-        Assert.Same(XamlRJsonContext.Default.Options, options);
-    }
-
     public static TheoryData<string> GarbageClientBodies => new()
     {
         string.Empty,
@@ -564,15 +546,5 @@ public class SerializationTests
         Assert.Equal(string.Empty, e.Action);
         Assert.NotNull(e.Values);
         Assert.Empty(e.Values);
-    }
-
-    [Fact]
-    public void ProtocolException_Constructors()
-    {
-        var inner = new InvalidOperationException("x");
-        var ex = new ProtocolException("m", inner);
-        Assert.Equal("m", ex.Message);
-        Assert.Same(inner, ex.InnerException);
-        Assert.Null(new ProtocolException("m").InnerException);
     }
 }

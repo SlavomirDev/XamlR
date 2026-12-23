@@ -155,6 +155,13 @@ public static class AuthoringXaml
             return result;
         }
 
+        // The sanitizer has the same limit, but writing a very deep tree for it takes time quadratic in the depth.
+        if (FindDeeperThan(root, sanitizerOptions.MaxDepth) is { } tooDeep)
+        {
+            Add(result, DiagnosticSeverity.Error, "sanitizer/too-deep", $"Nesting deeper than {sanitizerOptions.MaxDepth}.", tooDeep);
+            return result;
+        }
+
         result.Meta = ReadMeta(root, result.Diagnostics, remove: true);
         var elementRules = new List<XElement>();
         foreach (var child in root.Elements().ToList())
@@ -331,6 +338,38 @@ public static class AuthoringXaml
             diagnostics.Add(new XamlDiagnostic { Severity = DiagnosticSeverity.Error, Code = "authoring/malformed", Message = "XAML is not well-formed or uses a DTD: " + ex.Message, Line = ex.LineNumber, Position = ex.LinePosition });
             return null;
         }
+    }
+
+    /// <summary>The first element nested deeper than <paramref name="limit"/> (the root is at depth 1). Does not recurse, so depth cannot exhaust the stack.</summary>
+    private static XElement? FindDeeperThan(XElement root, int limit)
+    {
+        var element = root;
+        var depth = 1;
+        while (depth <= limit)
+        {
+            if (element.Elements().FirstOrDefault() is { } child)
+            {
+                element = child;
+                depth++;
+                continue;
+            }
+
+            XElement? next = null;
+            while (element != root && (next = element.ElementsAfterSelf().FirstOrDefault()) is null)
+            {
+                element = element.Parent!;
+                depth--;
+            }
+
+            if (next is null)
+            {
+                return null;
+            }
+
+            element = next;
+        }
+
+        return element;
     }
 
     private static XmlReaderSettings ReaderSettings(int maxLength) => new()

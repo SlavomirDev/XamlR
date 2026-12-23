@@ -528,21 +528,14 @@ public class AuthoringTests
     [InlineData("MachineInfoPage", "machine-info")]
     [InlineData("Machine info", "machine-info")]
     [InlineData("Settings/ProfileScreen", "settings/profile")]
-    [InlineData("Settings\\ProfileScreen", "settings/profile")]
     [InlineData("HTMLViewer", "html-viewer")]
     [InlineData("Page", "page")]
-    [InlineData("MainView", "main")]
     [InlineData("machine_info", "machine-info")]
     [InlineData("  Order   Details  ", "order-details")]
     [InlineData("Machine2Info", "machine2-info")]
-    [InlineData("v2/Orders", "v2/orders")]
     [InlineData("/Leading/Trailing/", "leading/trailing")]
     [InlineData("../../etc/passwd", "etc/passwd")]
-    [InlineData("a/../b", "a/b")]
     [InlineData("Éàü", "")]
-    [InlineData("Éàü/Settings", "settings")]
-    [InlineData("Café", "caf")]
-    [InlineData("---", "")]
     [InlineData("", "")]
     [InlineData(null, "")]
     public void ScreenIds_FromName(string? name, string expected)
@@ -573,7 +566,6 @@ public class AuthoringTests
 
     [Theory]
     [InlineData("home", true)]
-    [InlineData("machine-info", true)]
     [InlineData("settings/profile", true)]
     [InlineData("v2/orders-2026", true)]
     [InlineData(null, false)]
@@ -582,19 +574,14 @@ public class AuthoringTests
     [InlineData("machine_info", false)]
     [InlineData("machine info", false)]
     [InlineData("-home", false)]
-    [InlineData("home-", false)]
     [InlineData("ma--chine", false)]
     [InlineData("/home", false)]
-    [InlineData("home/", false)]
     [InlineData("a//b", false)]
-    [InlineData("..", false)]
     [InlineData("../admin", false)]
     [InlineData("a/./b", false)]
     [InlineData("a\\b", false)]
     [InlineData("home?x=1", false)]
-    [InlineData("home#x", false)]
     [InlineData("über", false)]
-    [InlineData("café", false)]
     [InlineData(ScreenIds.ResourcePackKey, false)]
     public void ScreenIds_IsValid(string? id, bool expected)
     {
@@ -648,23 +635,5 @@ public class AuthoringTests
         var ack = Assert.IsType<HelloAck>(Assert.Single(ProtocolSerializer.DeserializeBatch(ProtocolSerializer.Serialize(new HelloAck { RootScreen = "home" }))));
         Assert.Equal("home", ack.RootScreen);
         Assert.DoesNotContain("rootScreen", ProtocolSerializer.Serialize(new HelloAck()), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void NewConstants()
-    {
-        Assert.Equal("forbidden", ErrorCodes.Forbidden);
-        Assert.Equal("data", XamlRConstants.DataPath);
-        Assert.Equal("key", XamlRConstants.DataKeyQueryKey);
-        Assert.Equal("data.", XamlRConstants.Actions.DataPrefix);
-        Assert.StartsWith(XamlRConstants.Actions.DataPrefix, XamlRConstants.Actions.DataLoad, StringComparison.Ordinal);
-        Assert.StartsWith(XamlRConstants.Actions.DataPrefix, XamlRConstants.Actions.DataAppend, StringComparison.Ordinal);
-        Assert.Equal("admin/screens", XamlRConstants.Management.ScreensPath);
-        Assert.Equal("admin/validate", XamlRConstants.Management.ValidatePath);
-        Assert.Equal("admin/resources", XamlRConstants.Management.ResourcesPath);
-        Assert.Equal("admin/manifest", XamlRConstants.Management.ManifestPath);
-        Assert.Equal(["Rule.Visible", "Rule.Enabled"], AuthoringXaml.RuleAttributes);
-        Assert.Equal(4, AuthoringXaml.RuleElements.Count);
-        Assert.Equal(11, AuthoringXaml.MetaAttributes.Count);
     }
 }

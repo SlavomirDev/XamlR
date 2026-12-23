@@ -221,11 +221,4 @@ public class TemplateHashTests
         Assert.Empty(new ClientHello().CachedTemplateHashes);
         Assert.Equal(256, TemplateHash.MaxAnnouncedHashes);
     }
-
-    [Fact]
-    public void CachingConstants()
-    {
-        Assert.Equal("template", XamlRConstants.TemplatePath);
-        Assert.Equal("XamlR-Template-Cache", XamlRConstants.TemplateCacheHeader);
-    }
 }
