@@ -60,6 +60,12 @@ public static class Hubs
             {
                 o.Transports = HttpTransportType.WebSockets;
                 o.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                if (ticket is not null)
+                {
+                    // The negotiate request must carry it too: the server refuses a connection whose user differs from the negotiated one.
+                    o.Headers[XamlRConstants.TicketHeader] = ticket;
+                }
+
                 o.WebSocketFactory = async (context, cancellationToken) =>
                 {
                     var client = server.CreateWebSocketClient();
