@@ -1,0 +1,135 @@
+@inject DesignerSession Session
+@implements IDisposable
+
+<section class="tnd-page">
+    <div class="tnd-page-head">
+        <h1>Resource pack</h1>
+        @if (_state is not null)
+        {
+            <span class="tnd-badge @(_state.Record is null ? "tnd-badge-draft" : "tnd-badge-published")">@(_state.Record is null ? "not on server" : "version " + _state.Record.Version)</span>
+            @if (_state.IsDirty)
+            {
+                <span class="tnd-badge tnd-badge-dirty">modified</span>
+            }
+        }
+        <span class="tnd-spacer"></span>
+        <button type="button" class="tnd-btn" @onclick="LoadAsync" disabled="@(Session.IsOffline || _state?.IsBusy == true)">↻ Reload</button>
+        <button type="button" class="tnd-btn tnd-btn-primary" @onclick="() => SaveAsync(false)" disabled="@(Session.IsOffline || _state?.CanSave != true)" title="@(_state?.Report.IsValid == false ? "Fix the errors first; nothing invalid is sent to the server" : "Replace the pack (apps get it on their next hello or by push)")">Save pack</button>
+    </div>
+    <p class="tnd-muted">
+        Styles, colors and templates shared by all screens (<code>{StaticResource Key}</code>). Root <code>ResourceDictionary</code>;
+        validated with <code>XamlLinter.ValidateResourcePack</code> and the server's control packs.
+    </p>
+    @if (_state is not null)
+    {
+        @if (_state.StatusMessage is not null)
+        {
+            <div class="tnd-status">@_state.StatusMessage</div>
+        }
+        @if (_state.HasConflict)
+        {
+            <div class="tnd-banner tnd-banner-error tnd-row" role="alert">
+                <span>Conflict: the pack changed on the server@(_state.Conflict is null ? string.Empty : " (version " + _state.Conflict.Version + ")") after you loaded it.</span>
+                @if (_state.Conflict is not null)
+                {
+                    <button type="button" class="tnd-btn tnd-btn-small" @onclick="TakeTheirs">Load theirs (discard mine)</button>
+                }
+                <button type="button" class="tnd-btn tnd-btn-small tnd-btn-danger" @onclick="() => SaveAsync(true)" disabled="@(!_state.Report.IsValid)">Overwrite with mine</button>
+            </div>
+        }
+        @if (_state.ServerReport is not null)
+        {
+            <ReportPanel Title="The server rejected the pack (HTTP 422)" Report="_state.ServerReport" />
+        }
+        <div class="tnd-resources">
+            <textarea class="tnd-code" spellcheck="false" wrap="off" value="@_text" @oninput="OnInput" aria-label="Resource pack XAML"></textarea>
+            <aside class="tnd-panel">
+                <div class="tnd-panel-head"><span>Keys (@_state.Keys.Count)</span></div>
+                <ul class="tnd-keys">
+                    @foreach (var key in _state.Keys)
+                    {
+                        <li><code>@key</code></li>
+                    }
+                </ul>
+                @if (Session.Catalog is { } catalog && catalog.ResourceKeys.Except(_state.Keys).ToList() is { Count: > 0 } removed)
+                {
+                    <p class="tnd-warn tnd-small tnd-pad">Keys on the server that this text removes: @string.Join(", ", removed). Screens using them would fail on devices.</p>
+                }
+            </aside>
+        </div>
+        <DiagnosticsList Report="_state.Report" />
+    }
+</section>
+
+@code {
+    private ResourcePackState? _state;
+    private string _text = string.Empty;
+    private Timer? _timer;
+
+    /// <summary>Raised after the pack was saved.</summary>
+    [Parameter]
+    public EventCallback<ResourcePackRecord> OnSaved { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Session.EnsureLoadedAsync() || Session.Catalog is null)
+        {
+            return;
+        }
+
+        _state = new ResourcePackState(Session.Catalog);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!Session.IsOffline)
+        {
+            await _state!.LoadAsync(Session.Client);
+        }
+
+        _text = _state!.Xaml;
+    }
+
+    private async Task SaveAsync(bool overwrite)
+    {
+        Flush();
+        if (await _state!.SaveAsync(Session.Client, overwrite) == EditorOperationStatus.Succeeded)
+        {
+            _text = _state.Xaml;
+
+            // Resource keys feed the StaticResource pickers.
+            await Session.LoadManifestAsync();
+            await OnSaved.InvokeAsync(_state.Record!);
+        }
+    }
+
+    private void TakeTheirs()
+    {
+        _state!.TakeServerVersion();
+        _text = _state.Xaml;
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? string.Empty;
+        _timer ??= new Timer(_ => InvokeAsync(() =>
+        {
+            Flush();
+            StateHasChanged();
+        }));
+        _timer.Change(300, Timeout.Infinite);
+    }
+
+    private void Flush()
+    {
+        if (_state is not null && _state.Xaml != _text)
+        {
+            _state.SetXaml(_text);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _timer?.Dispose();
+}

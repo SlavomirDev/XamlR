@@ -1,0 +1,48 @@
+<section class="tnd-diagnostics" aria-label="Diagnostics">
+    <div class="tnd-diag-head">
+        @{
+            var errors = Report.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+            var warnings = Report.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Warning);
+        }
+        <span class="@(errors > 0 ? "tnd-error" : "tnd-ok")">@(errors > 0 ? $"✕ {errors} error(s) — saving is disabled" : "✓ Valid for the client")</span>
+        @if (warnings > 0)
+        {
+            <span class="tnd-warn">⚠ @warnings warning(s)</span>
+        }
+        <span class="tnd-spacer"></span>
+        <span class="tnd-muted tnd-small">XamlSanitizer + XamlLinter with the server's allow-lists</span>
+    </div>
+    @if (Report.Diagnostics.Count > 0)
+    {
+        <ul class="tnd-diag-list">
+            @foreach (var d in Report.Diagnostics.OrderBy(d => d.Severity).ThenBy(d => d.Line))
+            {
+                <li>
+                    <button type="button" class="tnd-diag tnd-sev-@d.Severity.ToString().ToLowerInvariant()" @onclick="() => OnSelect.InvokeAsync(d)">
+                        <span class="tnd-diag-sev">@SeverityIcon(d.Severity)</span>
+                        <span class="tnd-diag-loc">@(d.Line > 0 ? $"{d.Line}:{d.Position}" : "—")</span>
+                        <span class="tnd-diag-code">@d.Code</span>
+                        <span class="tnd-diag-msg">@d.Message</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    /// <summary>Report to show.</summary>
+    [Parameter, EditorRequired]
+    public ValidationReport Report { get; set; } = default!;
+
+    /// <summary>Diagnostic clicked.</summary>
+    [Parameter]
+    public EventCallback<XamlDiagnostic> OnSelect { get; set; }
+
+    internal static string SeverityIcon(DiagnosticSeverity severity) => severity switch
+    {
+        DiagnosticSeverity.Error => "✕",
+        DiagnosticSeverity.Warning => "⚠",
+        _ => "ℹ",
+    };
+}

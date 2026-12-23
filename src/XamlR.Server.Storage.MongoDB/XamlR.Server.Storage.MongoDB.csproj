@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Server.Storage.MongoDB</RootNamespace>
+    <Description>MongoDB storage for XamlR screens (authoring XAML) via MongoDB.Driver: .AddMongoDbStorage(connectionString, database).</Description>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MongoDB.Driver" />
+    <ProjectReference Include="..\XamlR.Server.Storage\XamlR.Server.Storage.csproj" />
+  </ItemGroup>
+</Project>

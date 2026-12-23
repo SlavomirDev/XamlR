@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>XamlR.Protocol</RootNamespace>
+    <Description>XamlR wire protocol: polymorphic DTOs, System.Text.Json source-generated serialization, XAML sanitizer and the declarative rule expression language shared by server and client.</Description>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <PackageReference Include="System.Text.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XamlR.Protocol.Tests" />
+  </ItemGroup>
+</Project>

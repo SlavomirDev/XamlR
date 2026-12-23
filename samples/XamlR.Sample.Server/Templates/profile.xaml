@@ -1,0 +1,16 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:xr="http://schemas.xamlr.dev/xaml/2026">
+  <VerticalStackLayout Padding="24" Spacing="12">
+    <Label Text="{{ Title }}" Style="{StaticResource TitleLabel}" />
+    <Label Text="{Binding Values[user]}" AutomationId="user" />
+    <Button Text="Choose avatar" AutomationId="chooseAvatar" xr:Action.Name="device.pickFile"
+            xr:Action.Parameter="avatar?types=image/*&amp;maxSize=5MB&amp;upload=avatar.upload&amp;source=gallery" />
+    <ProgressBar Progress="{Binding Values[avatar:progress]}" />
+    <Label Text="{Binding Values[avatar:error]}" Style="{StaticResource ErrorLabel}" AutomationId="avatarError" />
+    <Label Text="{Binding Values[avatarStatus]}" AutomationId="avatarStatus"
+           xr:Animate.OnChange="Pulse" xr:Animate.When="{Binding Values[avatarStatus]}" />
+    <Button Text="Back" xr:Action.Name="nav.back" />
+    <Button Text="Sign out" AutomationId="signOut" xr:Action.Name="auth.logout" />
+  </VerticalStackLayout>
+</ContentView>

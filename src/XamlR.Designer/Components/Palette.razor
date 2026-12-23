@@ -1,0 +1,55 @@
+<div class="tnd-panel tnd-palette">
+    <div class="tnd-panel-head">
+        <span>Palette</span>
+        <span class="tnd-spacer"></span>
+        <div class="tnd-seg" role="group" aria-label="Palette mode">
+            <button type="button" class="@(_wrap ? "tnd-seg-btn" : "tnd-seg-btn tnd-active")" @onclick="() => _wrap = false" title="Click inserts into the selected element (or after it)">Insert</button>
+            <button type="button" class="@(_wrap ? "tnd-seg-btn tnd-active" : "tnd-seg-btn")" @onclick="() => _wrap = true" title="Click wraps the selected element in a container">Wrap</button>
+        </div>
+    </div>
+    <input class="tnd-input tnd-input-small" placeholder="Filter…" @bind="_filter" @bind:event="oninput" aria-label="Filter palette" />
+    @if (!State.Xaml.IsInSync)
+    {
+        <p class="tnd-muted tnd-small">Fix the XAML text to edit the tree.</p>
+    }
+    <div class="tnd-palette-groups">
+        @if (!_wrap && State.Selected is { } selected && State.Catalog.GetPropertyElements(selected.Name) is { Count: > 0 } props)
+        {
+            <PaletteGroupView Title="@("Properties of " + XamlDocumentModel.DisplayName(selected))" Items="Filter(props)" Expanded="true" OnClick="Click" Disabled="!State.Xaml.IsInSync" />
+        }
+        @foreach (var group in State.Catalog.Palette)
+        {
+            var items = Filter(group.Items).Where(i => !_wrap || IsContainer(i)).ToList();
+            if (items.Count > 0)
+            {
+                <PaletteGroupView Title="@group.Title" Items="items" Expanded="@(!string.IsNullOrWhiteSpace(_filter) || group.Title is "Layouts" or "Controls")" OnClick="Click" Disabled="@(!State.Xaml.IsInSync || (_wrap && State.Selected?.Parent is null))" />
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private bool _wrap;
+    private string? _filter;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    /// <summary>Insert an element.</summary>
+    [Parameter]
+    public EventCallback<PaletteItem> OnInsert { get; set; }
+
+    /// <summary>Wrap the selected element.</summary>
+    [Parameter]
+    public EventCallback<PaletteItem> OnWrap { get; set; }
+
+    private IReadOnlyList<PaletteItem> Filter(IReadOnlyList<PaletteItem> items)
+        => string.IsNullOrWhiteSpace(_filter)
+            ? items
+            : items.Where(i => i.Label.Contains(_filter.Trim(), StringComparison.OrdinalIgnoreCase) || (i.Description?.Contains(_filter.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+
+    private static bool IsContainer(PaletteItem item) => item.Kind != PaletteItemKind.PropertyElement && ElementCatalog.GetChildPolicy(item.Name) != ChildPolicy.None;
+
+    private Task Click(PaletteItem item) => _wrap && item.Kind != PaletteItemKind.PropertyElement ? OnWrap.InvokeAsync(item) : OnInsert.InvokeAsync(item);
+}

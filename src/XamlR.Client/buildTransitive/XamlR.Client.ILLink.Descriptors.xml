@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XamlR.Client trimming descriptor, added to consuming apps automatically by buildTransitive/XamlR.Client.targets.
+
+  Server XAML is inflated at runtime with LoadFromXaml, which reaches element types, BindableProperty fields, CLR properties,
+  attached-property accessors and markup extensions by reflection. The client sanitizer only admits the elements listed in
+  XamlSanitizerOptions.DefaultElements, so exactly those types (plus their base types, whose inherited BindableProperty fields
+  and properties XAML can set, and the allowed markup extensions) are rooted here. A unit test
+  (TrimmingDescriptorTests) checks that every allowed element and its base chain is listed, so the two cannot drift apart.
+  Custom controls are preserved by the [DynamicallyAccessedMembers] annotation on AddControl<T>; XamlR's own bindable
+  types by [DynamicDependency].
+-->
+<linker>
+  <assembly fullname="Microsoft.Maui.Controls">
+    <!-- Base types: inherited bindable properties (IsVisible, Margin, BackgroundColor, Content, ItemsSource, ...). -->
+    <type fullname="Microsoft.Maui.Controls.BindableObject" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Element" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.StyleableElement" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.NavigableElement" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.VisualElement" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.View" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Layout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.StackBase" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Compatibility.Layout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.TemplatedView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.InputView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ItemsView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.StructuredItemsView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SelectableItemsView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GroupableItemsView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ReorderableItemsView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ItemsLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.MenuItem" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.BaseMenuItem" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GestureElement" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GestureRecognizer" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Brush" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GradientBrush" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.TriggerBase" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ElementTemplate" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.DefinitionCollection`1" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.RowDefinitionCollection" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ColumnDefinitionCollection" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GradientStopCollection" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SemanticProperties" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.AutomationProperties" preserve="all" />
+
+    <!-- Layouts and containers -->
+    <type fullname="Microsoft.Maui.Controls.ContentView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Grid" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.StackLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.VerticalStackLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.HorizontalStackLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.FlexLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.AbsoluteLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ScrollView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Frame" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Border" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.RefreshView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SwipeView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SwipeItems" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SwipeItem" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.RowDefinition" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ColumnDefinition" preserve="all" />
+
+    <!-- Controls -->
+    <type fullname="Microsoft.Maui.Controls.Label" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Span" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.FormattedString" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Button" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ImageButton" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Image" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Entry" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Editor" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.CheckBox" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Switch" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Stepper" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Slider" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ProgressBar" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ActivityIndicator" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Picker" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.DatePicker" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.TimePicker" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SearchBar" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.RadioButton" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.BoxView" preserve="all" />
+
+    <!-- Collections -->
+    <type fullname="Microsoft.Maui.Controls.CollectionView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.CarouselView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.IndicatorView" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.DataTemplate" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.LinearItemsLayout" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GridItemsLayout" preserve="all" />
+
+    <!-- Gestures -->
+    <type fullname="Microsoft.Maui.Controls.TapGestureRecognizer" preserve="all" />
+
+    <!-- Shapes and brushes -->
+    <type fullname="Microsoft.Maui.Controls.Shapes.Shape" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Shapes.RoundRectangle" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Shapes.Rectangle" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Shapes.Ellipse" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Shapes.Line" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.SolidColorBrush" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.LinearGradientBrush" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.RadialGradientBrush" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.GradientStop" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Shadow" preserve="all" />
+
+    <!-- Resources and styling -->
+    <type fullname="Microsoft.Maui.Controls.ResourceDictionary" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Style" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Setter" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Trigger" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.DataTrigger" preserve="all" />
+
+    <!-- Resource packs only (XamlSanitizerOptions.CreateForResources) -->
+    <type fullname="Microsoft.Maui.Controls.ControlTemplate" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.ContentPresenter" preserve="all" />
+  </assembly>
+
+  <assembly fullname="Microsoft.Maui.Graphics">
+    <type fullname="Microsoft.Maui.Graphics.Color" preserve="all" />
+  </assembly>
+
+  <!-- Markup extensions allowed by XamlSanitizerOptions.CreateDefault(). -->
+  <assembly fullname="Microsoft.Maui.Controls.Xaml">
+    <type fullname="Microsoft.Maui.Controls.Xaml.BindingExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.StaticResourceExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.DynamicResourceExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.AppThemeBindingExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.OnPlatformExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.OnIdiomExtension" preserve="all" />
+    <type fullname="Microsoft.Maui.Controls.Xaml.NullExtension" preserve="all" />
+  </assembly>
+
+  <!-- XamlR's own reflection-bound types (also covered by [DynamicDependency]; listed for completeness). -->
+  <assembly fullname="XamlR.Client">
+    <type fullname="XamlR.Client.ValueBag" preserve="all" />
+    <type fullname="XamlR.Client.ActionBag" preserve="all" />
+    <type fullname="XamlR.Client.DynamicViewModel" preserve="all" />
+    <type fullname="XamlR.Client.Xaml.Action" preserve="all" />
+    <type fullname="XamlR.Client.Xaml.Animate" preserve="all" />
+    <type fullname="XamlR.Client.Xaml.SharedFlight" preserve="all" />
+    <type fullname="XamlR.Client.Xaml.Scroll" preserve="all" />
+    <type fullname="XamlR.Client.Xaml.Hold" preserve="all" />
+    <type fullname="XamlR.Client.ValueList" preserve="all" />
+  </assembly>
+</linker>

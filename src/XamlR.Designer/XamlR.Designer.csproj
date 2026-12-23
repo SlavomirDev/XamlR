@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Designer</RootNamespace>
+    <Description>Razor components for building XamlR screens: screen list, authoring-XAML editor with palette, element tree, property grid, live validation (XamlLinter.ValidateAuthoring), meta/rules/values/data editors, approximate preview and the resource pack editor. Render-mode agnostic (WebAssembly, Server, Auto); talks to the BFF only through XamlRManagementClient.</Description>
+    <!-- Components only: no ASP.NET Core server framework, so it runs in Blazor WebAssembly. -->
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    <ProjectReference Include="..\XamlR.Protocol\XamlR.Protocol.csproj" />
+    <ProjectReference Include="..\XamlR.Management.Client\XamlR.Management.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="XamlR.Designer.Tests" />
+  </ItemGroup>
+</Project>

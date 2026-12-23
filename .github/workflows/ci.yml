@@ -1,0 +1,248 @@
+# One pipeline for pull requests and for main.
+#
+#   Pull request to main     build-and-test + storage. Make both required checks in the branch rules,
+#                            so a pull request cannot be merged while they are red.
+#   Push to main             the same two jobs, then publish, which runs only if both passed:
+#                            packs every library under src/ and pushes it to nuget.org.
+#
+# The version is <Version> in Directory.Build.props. To release, bump it in the pull request.
+# After a successful publish the pipeline creates the tag v<Version> and a GitHub release.
+# If that tag already exists (the version was not bumped), publish does nothing and stays green.
+#
+# Jobs:
+#   build-and-test  Windows, because only Windows builds all MAUI targets (Android, iOS, Mac Catalyst, Windows)
+#                   without a Mac. Storage tests run here too but skip themselves: no databases on this runner.
+#   storage         Linux with real PostgreSQL, SQL Server, MySQL, MongoDB and an S3 mock as service containers.
+#                   Same images, ports and test-only credentials as tests/docker-compose.storage.yml.
+#   publish         Trusted publishing: no API key is stored. nuget.org has a policy for this repository, ci.yml and the
+#                   environment "nuget"; the repository variable NUGET_USER is the nuget.org profile name.
+#                   Without the variable the job is skipped.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer commit in a pull request makes the older run pointless; runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build-and-test:
+    name: Build and test (all targets)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install MAUI workloads
+        run: dotnet workload install maui
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (dotnet msbuild src/XamlR.Protocol/XamlR.Protocol.csproj -getProperty:Version).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$') {
+            throw "Version '$version' in Directory.Build.props is not a valid package version."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $version"
+
+      - name: Restore
+        # Release changes what is restored: trimming and the second Mac Catalyst architecture.
+        run: dotnet restore XamlR.slnx -p:Configuration=Release
+
+      - name: Build
+        run: dotnet build XamlR.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test XamlR.slnx -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Pack
+        if: github.event_name == 'push'
+        run: dotnet pack XamlR.slnx -c Release --no-build -o artifacts
+
+      - name: Upload packages
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-windows
+          path: TestResults
+          retention-days: 7
+
+  storage:
+    name: Storage providers on real databases
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: xamlr
+          POSTGRES_PASSWORD: xamlr-test
+          POSTGRES_DB: xamlr
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U xamlr -d xamlr"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: XamlR-test-1
+        ports: ["51433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P XamlR-test-1 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: xamlr-root-test
+          MYSQL_USER: xamlr
+          MYSQL_PASSWORD: xamlr-test
+          MYSQL_DATABASE: xamlr
+        ports: ["53306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u xamlr -pxamlr-test"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      mongo:
+        image: mongo:8
+        ports: ["57017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      s3:
+        image: adobe/s3mock:latest
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: xamlr-tests
+        ports: ["59000:9090"]
+    env:
+      XAMLR_TEST_POSTGRES: "Host=127.0.0.1;Port=55432;Username=xamlr;Password=xamlr-test;Database=xamlr"
+      XAMLR_TEST_MSSQL: "Server=127.0.0.1,51433;User Id=sa;Password=XamlR-test-1;TrustServerCertificate=True;Encrypt=False"
+      XAMLR_TEST_MYSQL: "Server=127.0.0.1;Port=53306;User ID=xamlr;Password=xamlr-test;Database=xamlr"
+      XAMLR_TEST_MONGO: "mongodb://127.0.0.1:57017"
+      XAMLR_TEST_S3: "ServiceUrl=http://127.0.0.1:59000;AccessKey=test;SecretKey=test;Bucket=xamlr-tests"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test SQL providers
+        run: dotnet test tests/XamlR.Server.Storage.Sql.Tests -c Release --logger trx --results-directory TestResults
+
+      - name: Test NoSQL providers
+        run: dotnet test tests/XamlR.Server.Storage.NoSql.Tests -c Release --logger trx --results-directory TestResults
+
+      # The provider tests pass silently when their database is unreachable. Here every database
+      # is supposed to be up, so a skip means the job did not test what it claims to.
+      - name: Fail if a database test was skipped
+        shell: bash
+        run: |
+          if grep -rl "SKIPPED:" TestResults; then
+            echo "::error::A storage test skipped itself, so one of the databases was not reachable."
+            exit 1
+          fi
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-storage
+          path: TestResults
+          retention-days: 7
+
+  publish:
+    name: Publish to nuget.org
+    needs: [build-and-test, storage]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NUGET_USER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Optional: add required reviewers to the "nuget" environment in the repository settings
+    # to approve each publish by hand.
+    environment: nuget
+    permissions:
+      contents: write   # to create the tag and the GitHub release
+      id-token: write   # to prove to nuget.org who is publishing
+    env:
+      VERSION: ${{ needs.build-and-test.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check whether this version is already released
+        id: check
+        run: |
+          if gh release view "v$VERSION" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "::notice::v$VERSION is already released. Bump <Version> in Directory.Build.props to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.skip == 'false'
+        with:
+          name: packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.check.outputs.skip == 'false'
+        with:
+          dotnet-version: 10.0.x
+
+      # The key is short-lived, so it is asked for right before the push.
+      - name: Sign in to nuget.org
+        id: nuget
+        if: steps.check.outputs.skip == 'false'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # Symbol packages (.snupkg) next to each .nupkg are pushed automatically.
+      # --skip-duplicate lets a failed run be re-run without failing on packages already pushed.
+      - name: Push packages
+        if: steps.check.outputs.skip == 'false'
+        run: >-
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      - name: Create tag and GitHub release
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          prerelease=""
+          if [[ "$VERSION" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "v$VERSION" artifacts/*.nupkg \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "v$VERSION" \
+            --generate-notes $prerelease

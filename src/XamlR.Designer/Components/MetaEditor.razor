@@ -1,0 +1,108 @@
+<div class="tnd-form">
+    <p class="tnd-muted">Metadata lives in the root element as <code>xr:Meta.*</code> attributes; editing here rewrites the XAML. <code>xr:Meta.Version</code> is set by the server on every save.</p>
+    <div class="tnd-grid2">
+        <label class="tnd-field">
+            <span>Title</span>
+            <input class="tnd-input" value='@Get("Title")' disabled="@Disabled" @onchange='e => Set("Title", e.Value?.ToString())' />
+        </label>
+        <label class="tnd-field">
+            <span>Version (server-assigned)</span>
+            <input class="tnd-input tnd-input-mono" value="@State.Meta.Version" disabled />
+        </label>
+    </div>
+    <label class="tnd-field">
+        <span>Description</span>
+        <textarea class="tnd-input" rows="2" value='@Get("Description")' disabled="@Disabled" @onchange='e => Set("Description", e.Value?.ToString())'></textarea>
+    </label>
+    <div class="tnd-grid2">
+        <label class="tnd-field">
+            <span>Render mode</span>
+            <select class="tnd-input" value='@(Get("RenderMode") ?? string.Empty)' disabled="@Disabled" @onchange='e => Set("RenderMode", e.Value?.ToString())'>
+                <option value="">server default</option>
+                @foreach (var mode in Enum.GetValues<ProtocolRenderMode>())
+                {
+                    <option value="@mode">@mode</option>
+                }
+            </select>
+        </label>
+        <label class="tnd-field">
+            <span>XAML dialect (server: @State.Catalog.Manifest.DialectVersion)</span>
+            <input class="tnd-input tnd-input-mono" placeholder="@XamlDialect.DefaultRequired" value='@Get("Dialect")' disabled="@Disabled" @onchange='e => Set("Dialect", e.Value?.ToString())' />
+        </label>
+        <label class="tnd-field">
+            <span>Minimum app version</span>
+            <input class="tnd-input tnd-input-mono" placeholder="any" value='@Get("MinAppVersion")' disabled="@Disabled" @onchange='e => Set("MinAppVersion", e.Value?.ToString())' />
+        </label>
+        <label class="tnd-field">
+            <span>Maximum app version</span>
+            <input class="tnd-input tnd-input-mono" placeholder="any" value='@Get("MaxAppVersion")' disabled="@Disabled" @onchange='e => Set("MaxAppVersion", e.Value?.ToString())' />
+        </label>
+    </div>
+    <p class="tnd-muted tnd-small">Apps that do not satisfy these constraints get the file/embedded template with the same name, or <code>unsupported</code>.</p>
+
+    <div class="tnd-field">
+        <span>Platforms (none checked = all)</span>
+        <div class="tnd-row">
+            @foreach (var platform in Platforms.Concat(State.Meta.Platforms).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var p = platform;
+                <label class="tnd-check">
+                    <input type="checkbox" checked="@State.Meta.Platforms.Contains(p, StringComparer.OrdinalIgnoreCase)" disabled="@Disabled" @onchange="e => TogglePlatform(p, e.Value is true)" /> @p
+                </label>
+            }
+        </div>
+    </div>
+
+    <ListEditor Title="Requires actions" Hint="client actions not every app supports, e.g. device.camera" Items="_actions" Suggestions="State.SuggestedRequiresActions" SuggestionLabel="used in the XAML" OnChanged="@(() => SetList("RequiresActions", _actions))" />
+    <ListEditor Title="Requires controls" Hint="custom control aliases; apps without them get the fallback template" Items="_controls" Suggestions="State.SuggestedRequiresControls" SuggestionLabel="used in the XAML" OnChanged="@(() => SetList("RequiresControls", _controls))" />
+
+    @if (State.Record is { } record)
+    {
+        <p class="tnd-muted tnd-small">Stored @record.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")@(record.UpdatedBy is null ? string.Empty : " by " + record.UpdatedBy) · ETag <code>@record.ETag</code></p>
+    }
+</div>
+
+@code {
+    private List<string> _actions = [];
+    private List<string> _controls = [];
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    /// <summary>Platforms offered as checkboxes.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Platforms { get; set; } = [];
+
+    private bool Disabled => !State.Xaml.IsInSync;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        _actions = State.Meta.RequiresActions.ToList();
+        _controls = State.Meta.RequiresControls.ToList();
+    }
+
+    private string? Get(string name) => State.Xaml.Root is { } root ? AuthoringModel.GetMeta(root, name) : null;
+
+    private void Set(string name, string? value)
+    {
+        if (State.Xaml.IsInSync)
+        {
+            State.EditDocument(m => AuthoringModel.SetMeta(m, name, value));
+        }
+    }
+
+    private void SetList(string name, List<string> values) => Set(name, string.Join(",", values));
+
+    private void TogglePlatform(string platform, bool on)
+    {
+        var platforms = State.Meta.Platforms.Where(p => !string.Equals(p, platform, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (on)
+        {
+            platforms.Add(platform);
+        }
+
+        SetList("Platforms", platforms);
+    }
+}

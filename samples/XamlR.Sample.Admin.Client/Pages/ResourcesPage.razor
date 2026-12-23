@@ -1,0 +1,16 @@
+@page "/admin/resources"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+
+<PageTitle>Resource pack · XamlR admin</PageTitle>
+
+<DesignerManifestProvider AllowOffline="false">
+    <ChildContent>
+        <ResourcePackEditor />
+    </ChildContent>
+    <UnauthorizedContent>
+        <section class="tnd-center-card">
+            <h2>Session expired</h2>
+            <p><a href="/admin/login?returnUrl=/admin/resources">Sign in again</a></p>
+        </section>
+    </UnauthorizedContent>
+</DesignerManifestProvider>

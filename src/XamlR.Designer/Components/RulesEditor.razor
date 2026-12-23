@@ -1,0 +1,155 @@
+@using XamlR.Protocol.Expressions
+<div class="tnd-form">
+    <p class="tnd-muted">
+        Rules are stored in the root's <code>&lt;xr:Rules&gt;</code> block and run on the client for <strong>InteractiveClient</strong>
+        screens (calc → validate → visible/enabled after every value change); the server re-validates on events.
+        Expressions: comparisons, arithmetic, <code>len()</code>, <code>and</code>/<code>or</code>/<code>not</code>, <code>Values.key</code>.
+    </p>
+    @if (State.Meta.RenderMode is { } mode && mode != ProtocolRenderMode.InteractiveClient && (_rows.Count > 0 || _inline.Count > 0))
+    {
+        <p class="tnd-banner tnd-banner-warn">Render mode is @mode: the client ignores rules unless the screen renders as InteractiveClient.</p>
+    }
+    <table class="tnd-table tnd-rules">
+        <thead><tr><th>Kind</th><th>Target</th><th>Expression</th><th>Message</th><th></th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var index = i;
+                var parsed = RuleExpression.TryParse(row.Expression, out var expression, out var error);
+                <tr>
+                    <td>
+                        <select class="tnd-input" value="@row.Kind" disabled="@Disabled" @onchange="e => { row.Kind = Enum.Parse<RuleKind>(e.Value!.ToString()!); Commit(); }">
+                            @foreach (var kind in Enum.GetValues<RuleKind>())
+                            {
+                                <option value="@kind">@kind.ToString().ToLowerInvariant()</option>
+                            }
+                        </select>
+                    </td>
+                    <td>
+                        <input class="tnd-input tnd-input-mono" value="@row.Target" disabled="@Disabled" list="@(row.Kind is RuleKind.Visible or RuleKind.Enabled ? "tnd-rule-names" : "tnd-rule-keys")" placeholder="@(row.Kind is RuleKind.Visible or RuleKind.Enabled ? "x:Name" : "value key")" @onchange="e => { row.Target = e.Value?.ToString() ?? string.Empty; Commit(); }" />
+                    </td>
+                    <td>
+                        <input class="tnd-input tnd-input-mono @(parsed ? string.Empty : "tnd-input-bad")" value="@row.Expression" disabled="@Disabled" placeholder="Values.total > 0" @oninput="e => row.Expression = e.Value?.ToString() ?? string.Empty" @onchange="Commit" />
+                        @if (!parsed)
+                        {
+                            <div class="tnd-error tnd-small">@error</div>
+                        }
+                        else if (expression!.ReferencedKeys.Count > 0)
+                        {
+                            <div class="tnd-muted tnd-small">uses @string.Join(", ", expression.ReferencedKeys)</div>
+                        }
+                    </td>
+                    <td>
+                        <input class="tnd-input" value="@row.Message" placeholder="@(row.Kind == RuleKind.Validate ? "shown in {target}:error" : "—")" disabled="@(Disabled || row.Kind != RuleKind.Validate)" @onchange="e => { row.Message = e.Value?.ToString(); Commit(); }" />
+                    </td>
+                    <td class="tnd-nowrap">
+                        <button type="button" class="tnd-icon-btn" title="Move up" disabled="@(Disabled || index == 0)" @onclick="() => Move(index, -1)">↑</button>
+                        <button type="button" class="tnd-icon-btn" title="Move down" disabled="@(Disabled || index == _rows.Count - 1)" @onclick="() => Move(index, 1)">↓</button>
+                        <button type="button" class="tnd-icon-btn tnd-danger" title="Delete rule" disabled="@Disabled" @onclick="() => Remove(index)">✕</button>
+                    </td>
+                </tr>
+            }
+            @if (_rows.Count == 0)
+            {
+                <tr><td colspan="5" class="tnd-muted">No rules in &lt;xr:Rules&gt;.</td></tr>
+            }
+        </tbody>
+    </table>
+    <datalist id="tnd-rule-names">
+        @foreach (var name in State.Xaml.ElementNames())
+        {
+            <option value="@name"></option>
+        }
+    </datalist>
+    <datalist id="tnd-rule-keys">
+        @foreach (var key in State.KnownValueKeys)
+        {
+            <option value="@key"></option>
+        }
+    </datalist>
+    <button type="button" class="tnd-btn" disabled="@Disabled" @onclick="Add">+ Add rule</button>
+
+    @if (_inline.Count > 0)
+    {
+        <h2>Element rules</h2>
+        <p class="tnd-muted tnd-small"><code>xr:Rule.Visible</code>/<code>xr:Rule.Enabled</code> attributes; edit them in the property grid.</p>
+        <ul class="tnd-keys">
+            @foreach (var rule in _inline)
+            {
+                <li>
+                    <button type="button" class="tnd-link" @onclick="() => State.Select(rule.Element)">@XamlDocumentModel.DisplayName(rule.Element)</button>
+                    <span class="tnd-muted">@rule.Kind.ToString().ToLowerInvariant():</span> <code>@rule.Expression</code>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private List<Row> _rows = [];
+    private IReadOnlyList<InlineRule> _inline = [];
+    private int _loadedRevision = -1;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    private bool Disabled => !State.Xaml.IsInSync;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (State.Xaml.Revision != _loadedRevision && State.Xaml.Root is { } root)
+        {
+            _rows = AuthoringModel.GetRules(root).Select(r => new Row { Kind = r.Kind, Target = r.Target, Expression = r.Expression, Message = r.Message }).ToList();
+            _inline = AuthoringModel.GetInlineRules(root);
+            _loadedRevision = State.Xaml.Revision;
+        }
+    }
+
+    private void Commit()
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        State.EditDocument(m => AuthoringModel.SetRules(m, _rows.Select(r => new RuleEntry(r.Kind, r.Target, r.Expression, r.Message))));
+    }
+
+    private void Add()
+    {
+        _rows.Add(new Row { Kind = RuleKind.Calc, Target = "total", Expression = "0" });
+        Commit();
+    }
+
+    private void Remove(int index)
+    {
+        _rows.RemoveAt(index);
+        Commit();
+    }
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (target < 0 || target >= _rows.Count)
+        {
+            return;
+        }
+
+        (_rows[index], _rows[target]) = (_rows[target], _rows[index]);
+        Commit();
+    }
+
+    private sealed class Row
+    {
+        public RuleKind Kind { get; set; }
+
+        public string Target { get; set; } = string.Empty;
+
+        public string Expression { get; set; } = string.Empty;
+
+        public string? Message { get; set; }
+    }
+}

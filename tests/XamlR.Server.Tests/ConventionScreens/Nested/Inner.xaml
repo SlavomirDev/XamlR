@@ -1,0 +1,3 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui">
+  <Label Text="A screen in a sub-folder: id nested/inner" />
+</ContentView>

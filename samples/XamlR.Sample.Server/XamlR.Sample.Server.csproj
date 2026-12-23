@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>XamlR.Sample.Server</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\XamlR.Server\XamlR.Server.csproj" />
+    <ProjectReference Include="..\..\src\XamlR.Server.Redis\XamlR.Server.Redis.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Sample admin (ARCHITECTURE §15): Admin/** hosts the WebAssembly designer pages under /admin. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+    <ProjectReference Include="..\XamlR.Sample.Admin.Client\XamlR.Sample.Admin.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Templates are read from Templates/ under the content root, with the embedded copies as a fallback. -->
+    <EmbeddedResource Include="Templates\**\*.xaml" />
+    <Content Include="Templates\**\*.xaml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Screens/**/*.xaml (file screens and _theme.xaml) are embedded by the XamlR.Server package's build targets (ARCHITECTURE §20);
+       a ProjectReference does not import package targets, so the repo imports them explicitly. -->
+  <Import Project="..\..\src\XamlR.Server\buildTransitive\XamlR.Server.targets" />
+</Project>

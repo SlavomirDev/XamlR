@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Convention-based screens (ARCHITECTURE §20): every Screens/**/*.xaml file of the project is embedded with the logical name
+    XamlR/Screens/{relative path}, so published apps serve screens without copying files. In development the server also reads
+    the same files from the content root, so a screen can be edited without a rebuild.
+    Disable with <XamlREmbedScreens>false</XamlREmbedScreens>; change the folder with <XamlRScreensFolder>.
+  -->
+  <PropertyGroup>
+    <XamlRScreensFolder Condition="'$(XamlRScreensFolder)' == ''">Screens</XamlRScreensFolder>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(XamlREmbedScreens)' != 'false'">
+    <EmbeddedResource Include="$(XamlRScreensFolder)\**\*.xaml" Exclude="@(EmbeddedResource)">
+      <LogicalName>XamlR/Screens/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

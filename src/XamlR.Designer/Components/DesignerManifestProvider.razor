@@ -1,0 +1,90 @@
+@inject DesignerSession Session
+@implements IDisposable
+
+@if (Session.Catalog is not null)
+{
+    @if (Session.IsOffline)
+    {
+        <div class="tnd-banner tnd-banner-warn tnd-row">
+            <span>Offline: validating against the built-in allow-lists only; saving needs the server.</span>
+            <button type="button" class="tnd-btn tnd-btn-small" @onclick="ReloadAsync">Reconnect</button>
+        </div>
+    }
+    <CascadingValue Value="Session" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
+}
+else if (_loading)
+{
+    <section class="tnd-center-card"><p>Loading the designer manifest from <code>@EndpointText</code>…</p></section>
+}
+else if (Session.IsUnauthorized && UnauthorizedContent is not null)
+{
+    @UnauthorizedContent
+}
+else
+{
+    <section class="tnd-center-card">
+        <h2>@(Session.IsUnauthorized ? "Not signed in to the management API" : "Cannot reach the XamlR server")</h2>
+        <p class="tnd-error">@Session.Error</p>
+        <p>The designer needs <code>GET @EndpointText@XamlR.Protocol.XamlRConstants.Management.ManifestPath</code> (mapped by <code>MapXamlRManagement()</code>, behind the management policy).</p>
+        <div class="tnd-row">
+            <button type="button" class="tnd-btn tnd-btn-primary" @onclick="ReloadAsync">Retry</button>
+            @if (AllowOffline)
+            {
+                <button type="button" class="tnd-btn" @onclick="Session.UseOfflineManifest" title="Draft and validate XAML against the built-in allow-lists; saving is disabled">Work offline</button>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private bool _loading = true;
+
+    /// <summary>Content rendered once the manifest is loaded; it receives the <see cref="DesignerSession"/> as a cascading value.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Content shown instead of the error card when the management API responds with 401/403 (e.g. a sign-in link).</summary>
+    [Parameter]
+    public RenderFragment? UnauthorizedContent { get; set; }
+
+    /// <summary>Whether to offer "Work offline" (default allow-lists, no saving) when the server cannot be reached.</summary>
+    [Parameter]
+    public bool AllowOffline { get; set; } = true;
+
+    private string EndpointText
+    {
+        get
+        {
+            try
+            {
+                return Session.Client.EndpointRoot.ToString();
+            }
+            catch (InvalidOperationException)
+            {
+                return Session.Options.ServerUrl ?? "(no server address)";
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        await Session.EnsureLoadedAsync();
+        _loading = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        await Session.LoadManifestAsync();
+        _loading = false;
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

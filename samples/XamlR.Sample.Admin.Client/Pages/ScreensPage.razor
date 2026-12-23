@@ -1,0 +1,24 @@
+@page "/admin"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject NavigationManager Navigation
+
+<PageTitle>Screens · XamlR admin</PageTitle>
+
+<DesignerManifestProvider AllowOffline="false">
+    <ChildContent>
+        <ScreenList OnOpen="Open" OnCreate="Create" />
+    </ChildContent>
+    <UnauthorizedContent>
+        <section class="tnd-center-card">
+            <h2>Session expired</h2>
+            <p><a href="/admin/login?returnUrl=/admin">Sign in again</a></p>
+        </section>
+    </UnauthorizedContent>
+</DesignerManifestProvider>
+
+@code {
+    private void Open(string id) => Navigation.NavigateTo("/admin/screens/" + id);
+
+    private void Create(NewScreenRequest request)
+        => Navigation.NavigateTo("/admin/screens/" + request.Id + "?title=" + Uri.EscapeDataString(request.Title));
+}

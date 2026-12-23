@@ -1,0 +1,74 @@
+<div class="tnd-dialog" role="dialog" aria-label="New screen">
+    <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+        <h2>New screen</h2>
+        <label class="tnd-field">
+            <span>Name (e.g. <code>MachineInfoPage</code> or <code>Settings/Profile</code>)</span>
+            <input class="tnd-input" value="@_name" @oninput="OnNameInput" autofocus aria-label="Screen name" />
+        </label>
+        <div class="tnd-grid2">
+            <label class="tnd-field">
+                <span>Screen id</span>
+                <input class="tnd-input tnd-input-mono" value="@Id" @oninput="e => _idOverride = e.Value?.ToString()" aria-label="Screen id" />
+            </label>
+            <label class="tnd-field">
+                <span>Title (<code>xr:Meta.Title</code>)</span>
+                <input class="tnd-input" value="@Title" @oninput="e => _titleOverride = e.Value?.ToString()" aria-label="Title" />
+            </label>
+        </div>
+        @if (Error is { } error && (_name.Length > 0 || _idOverride is not null))
+        {
+            <p class="tnd-error tnd-small">@error</p>
+        }
+        else if (Id.Length > 0)
+        {
+            <p class="tnd-muted tnd-small">Apps open it as <code>@Id</code> (e.g. <code>nav.push @Id</code>).</p>
+        }
+        <div class="tnd-row">
+            <button type="submit" class="tnd-btn tnd-btn-primary" disabled="@(Error is not null)">Create</button>
+            @if (OnCancel.HasDelegate)
+            {
+                <button type="button" class="tnd-btn" @onclick="OnCancel">Cancel</button>
+            }
+        </div>
+    </form>
+</div>
+
+@code {
+    private string _name = string.Empty;
+    private string? _idOverride;
+    private string? _titleOverride;
+
+    /// <summary>Ids that already exist (to refuse duplicates).</summary>
+    [Parameter]
+    public IReadOnlyCollection<string> ExistingIds { get; set; } = [];
+
+    /// <summary>Raised with the id and title when the user confirms.</summary>
+    [Parameter]
+    public EventCallback<NewScreenRequest> OnCreate { get; set; }
+
+    /// <summary>Raised when the user cancels (the Cancel button is hidden when not set).</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private string Id => (_idOverride ?? ScreenIds.FromName(_name)).Trim();
+
+    private string Title => _titleOverride ?? Humanize(ScreenIds.FromName(_name));
+
+    private string? Error
+        => Id.Length == 0 ? "Enter a name with letters or digits."
+            : !ScreenIds.IsValid(Id) ? "A screen id is lower-case kebab-case segments separated by '/', e.g. machine-info or settings/profile."
+            : ExistingIds.Contains(Id) ? $"'{Id}' already exists." : null;
+
+    /// <summary>Turns an id into a default title: <c>machine-info</c> → <c>Machine info</c>.</summary>
+    /// <param name="id">Screen id.</param>
+    public static string Humanize(string id)
+    {
+        var last = id.Split('/').LastOrDefault() ?? string.Empty;
+        var words = last.Replace('-', ' ').Trim();
+        return words.Length == 0 ? string.Empty : char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    private void OnNameInput(ChangeEventArgs e) => _name = e.Value?.ToString() ?? string.Empty;
+
+    private Task CreateAsync() => Error is null ? OnCreate.InvokeAsync(new NewScreenRequest(Id, Title.Trim())) : Task.CompletedTask;
+}

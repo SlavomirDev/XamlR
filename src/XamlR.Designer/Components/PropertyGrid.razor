@@ -1,0 +1,272 @@
+@using System.Text.RegularExpressions
+<div class="tnd-panel tnd-props">
+    <div class="tnd-panel-head"><span>Properties</span></div>
+    @if (State.Selected is not { } element)
+    {
+        <p class="tnd-muted tnd-pad">Select an element in the tree or the preview.</p>
+    }
+    else
+    {
+        var allowed = State.Catalog.GetAttributes(element.Name);
+        var descriptor = element.Name.NamespaceName == XamlNamespaces.Controls ? State.Catalog.FindControl(element.Name.LocalName) : null;
+        var disabled = !State.Xaml.IsInSync;
+        <div class="tnd-pad">
+            <div class="tnd-props-title">
+                <code>&lt;@XamlDocumentModel.DisplayName(element)&gt;</code>
+                <span class="tnd-muted tnd-small">line @XamlDocumentModel.LineOf(element)</span>
+            </div>
+            @if (descriptor?.Description is { Length: > 0 } description)
+            {
+                <p class="tnd-muted tnd-small">@description</p>
+            }
+            @if (!State.Catalog.IsAllowedElement(element.Name) && !XamlDocumentModel.IsPropertyElement(element))
+            {
+                <p class="tnd-error tnd-small">This element is not allowed by the server.</p>
+            }
+        </div>
+
+        @if (XamlDocumentModel.IsPropertyElement(element))
+        {
+            <p class="tnd-muted tnd-pad">Property element: it takes no attributes. Add its children from the palette.</p>
+        }
+        else
+        {
+            <div class="tnd-attr-list">
+                @foreach (var attr in element.Attributes().Where(a => !a.IsNamespaceDeclaration && !(a.Name.NamespaceName == XamlNamespaces.XamlR && a.Name.LocalName.StartsWith("Meta.", StringComparison.Ordinal))).ToList())
+                {
+                    var name = attr.Name;
+                    var info = allowed.FirstOrDefault(a => a.Name == name);
+                    var listId = DataListId(name);
+                    var suggestions = State.Catalog.GetValueSuggestions(name);
+                    <div class="tnd-attr @(info is null ? "tnd-attr-bad" : string.Empty)">
+                        <label class="tnd-attr-name" title="@(info is null ? "Not allowed on this element by the server's allow-lists" : info.Group.ToString())">@XamlDocumentModel.DisplayName(name)</label>
+                        <input class="tnd-input tnd-input-mono" value="@attr.Value" list="@(suggestions.Count > 0 ? listId : null)" disabled="@disabled" @onchange="e => Set(name, e.Value?.ToString())" aria-label="@XamlDocumentModel.DisplayName(name)" />
+                        @if (suggestions.Count > 0)
+                        {
+                            <datalist id="@listId">
+                                @foreach (var s in suggestions)
+                                {
+                                    <option value="@s"></option>
+                                }
+                            </datalist>
+                        }
+                        <button type="button" class="tnd-icon-btn" title="Binding / resource / action helpers" disabled="@disabled" @onclick="() => ToggleHelper(name)">{ }</button>
+                        <button type="button" class="tnd-icon-btn tnd-danger" title="Remove attribute" disabled="@disabled" @onclick="() => Set(name, null)">✕</button>
+                    </div>
+                    @if (info is null)
+                    {
+                        <p class="tnd-error tnd-small tnd-attr-note">Not allowed on &lt;@element.Name.LocalName&gt;; the sanitizer will reject it.</p>
+                    }
+                    @if (_helperFor == name)
+                    {
+                        <div class="tnd-helper">
+                            @if (name.NamespaceName == XamlNamespaces.XamlR && name.LocalName is "Action.Name" or "Action.Optimistic")
+                            {
+                                <div class="tnd-helper-row">
+                                    <span>Action</span>
+                                    <select class="tnd-input" @onchange="e => Set(name, e.Value?.ToString())">
+                                        <option value="">choose…</option>
+                                        @foreach (var action in name.LocalName == "Action.Optimistic" ? State.Catalog.KnownActions.Where(a => a.StartsWith("local.", StringComparison.Ordinal)) : State.Catalog.KnownActions)
+                                        {
+                                            <option value="@action">@action</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="tnd-helper-row">
+                                    <span>Value</span>
+                                    <input class="tnd-input tnd-input-mono" placeholder="key" list="tnd-value-keys" @bind="_bindKey" @bind:event="oninput" />
+                                    <button type="button" class="tnd-btn tnd-btn-small" disabled="@(!IsValidKey(_bindKey))" @onclick="() => Set(name, BindingFor(_bindKey!))">Bind</button>
+                                </div>
+                                @if (!string.IsNullOrEmpty(_bindKey) && !IsValidKey(_bindKey))
+                                {
+                                    <p class="tnd-error tnd-small">Keys use letters, digits, '_', ':' and '$' (no dots).</p>
+                                }
+                                @if (name.LocalName.EndsWith("Command", StringComparison.Ordinal))
+                                {
+                                    <div class="tnd-helper-row">
+                                        <span>Action</span>
+                                        <select class="tnd-input" @onchange="e => SetActionBinding(name, e.Value?.ToString())">
+                                            <option value="">choose…</option>
+                                            @foreach (var action in State.Catalog.KnownActions)
+                                            {
+                                                <option value="@action">@action</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+                                <div class="tnd-helper-row">
+                                    <span>Resource</span>
+                                    @if (State.Catalog.ResourceKeys.Count == 0)
+                                    {
+                                        <span class="tnd-muted tnd-small">the resource pack defines no keys</span>
+                                    }
+                                    else
+                                    {
+                                        <select class="tnd-input" @onchange="e => SetResource(name, e.Value?.ToString())">
+                                            <option value="">choose…</option>
+                                            @foreach (var key in State.Catalog.ResourceKeys)
+                                            {
+                                                <option value="@key">@key</option>
+                                            }
+                                        </select>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+                <datalist id="tnd-value-keys">
+                    @foreach (var key in State.KnownValueKeys)
+                    {
+                        <option value="@key"></option>
+                    }
+                </datalist>
+            </div>
+
+            <div class="tnd-pad tnd-add-attr">
+                <div class="tnd-section-title">Add attribute</div>
+                <select class="tnd-input" @bind="_newAttribute" disabled="@disabled" aria-label="Attribute to add">
+                    <option value="">choose…</option>
+                    @foreach (var group in allowed.Where(a => element.Attribute(a.Name) is null).GroupBy(a => a.Group))
+                    {
+                        <optgroup label="@GroupTitle(group.Key, element)">
+                            @foreach (var a in group)
+                            {
+                                <option value="@a.Name.ToString()">@a.DisplayName@(a.IsUrl ? " (url)" : string.Empty)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                <div class="tnd-row">
+                    <input class="tnd-input tnd-input-mono" placeholder="value" @bind="_newValue" @bind:event="oninput" list="@(_newAttribute is { Length: > 0 } ? DataListId(XName.Get(_newAttribute)) + "-new" : null)" disabled="@disabled" aria-label="Value" />
+                    <button type="button" class="tnd-btn tnd-btn-small" disabled="@(disabled || string.IsNullOrEmpty(_newAttribute) || string.IsNullOrEmpty(_newValue))" @onclick="AddAttribute">Add</button>
+                </div>
+                @if (_newAttribute is { Length: > 0 })
+                {
+                    <datalist id="@(DataListId(XName.Get(_newAttribute)) + "-new")">
+                        @foreach (var s in State.Catalog.GetValueSuggestions(XName.Get(_newAttribute)))
+                        {
+                            <option value="@s"></option>
+                        }
+                    </datalist>
+                }
+            </div>
+
+            @if (ElementCatalog.SupportsActions(element.Name))
+            {
+                <div class="tnd-pad">
+                    <div class="tnd-section-title">XamlR action</div>
+                    <div class="tnd-row">
+                        <input class="tnd-input tnd-input-mono" placeholder="action, e.g. cart.checkout" list="tnd-actions" @bind="_actionName" @bind:event="oninput" disabled="@disabled" aria-label="Action name" />
+                        <input class="tnd-input tnd-input-mono" placeholder="parameter" @bind="_actionParameter" disabled="@disabled" aria-label="Action parameter" />
+                    </div>
+                    <datalist id="tnd-actions">
+                        @foreach (var action in State.Catalog.KnownActions)
+                        {
+                            <option value="@action"></option>
+                        }
+                    </datalist>
+                    <button type="button" class="tnd-btn tnd-btn-small" disabled="@(disabled || string.IsNullOrWhiteSpace(_actionName))" @onclick="ApplyAction">Set xr:Action.Name</button>
+                    @if (!string.IsNullOrWhiteSpace(_actionName) && !State.Catalog.KnownActions.Contains(_actionName.Trim()))
+                    {
+                        <p class="tnd-muted tnd-small">Not a known server action; make sure a screen handles it.</p>
+                    }
+                </div>
+            }
+
+            @if (XamlDocumentModel.GetTextContent(element) is { Length: > 0 } text || element.Name.LocalName == "Color")
+            {
+                <div class="tnd-pad">
+                    <div class="tnd-section-title">Text content</div>
+                    <input class="tnd-input tnd-input-mono" value="@XamlDocumentModel.GetTextContent(element)" disabled="@disabled" @onchange="e => State.Edit(m => m.SetTextContent(State.Selected!, e.Value?.ToString()))" aria-label="Text content" />
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    private static readonly Regex KeyRegex = new(@"^[A-Za-z_$][A-Za-z0-9_:$]*$", RegexOptions.CultureInvariant);
+    private XName? _helperFor;
+    private string? _bindKey;
+    private string? _newAttribute;
+    private string? _newValue;
+    private string? _actionName;
+    private string? _actionParameter;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    private void Set(XName name, string? value)
+    {
+        if (State.Selected is { } element && State.Xaml.IsInSync)
+        {
+            State.Edit(m => m.SetAttribute(element, name, value));
+        }
+    }
+
+    private void SetResource(XName name, string? key)
+    {
+        if (!string.IsNullOrEmpty(key))
+        {
+            Set(name, "{StaticResource " + key + "}");
+        }
+    }
+
+    private void SetActionBinding(XName name, string? action)
+    {
+        if (!string.IsNullOrEmpty(action))
+        {
+            Set(name, "{Binding Actions[" + action.Replace('.', ':') + "]}");
+        }
+    }
+
+    private void ToggleHelper(XName name)
+    {
+        _helperFor = _helperFor == name ? null : name;
+        _bindKey = null;
+    }
+
+    private void AddAttribute()
+    {
+        if (!string.IsNullOrEmpty(_newAttribute) && !string.IsNullOrEmpty(_newValue))
+        {
+            Set(XName.Get(_newAttribute), _newValue);
+            _newAttribute = null;
+            _newValue = null;
+        }
+    }
+
+    private void ApplyAction()
+    {
+        if (State.Selected is not { } element || string.IsNullOrWhiteSpace(_actionName))
+        {
+            return;
+        }
+
+        var ns = XamlNamespaces.XamlR;
+        State.Edit(m => m.SetAttribute(element, XName.Get("Action.Name", ns), _actionName.Trim()));
+        State.Edit(m => m.SetAttribute(State.Selected!, XName.Get("Action.Parameter", ns), _actionParameter));
+        _actionName = null;
+        _actionParameter = null;
+    }
+
+    private static bool IsValidKey(string? key) => key is not null && KeyRegex.IsMatch(key);
+
+    private static string BindingFor(string key) => "{Binding Values[" + key + "]}";
+
+    private static string DataListId(XName name) => "tnd-dl-" + Regex.Replace(XamlDocumentModel.DisplayName(name), "[^A-Za-z0-9]", "-");
+
+    private static string GroupTitle(AttributeGroup group, XElement element) => group switch
+    {
+        AttributeGroup.Suggested => "Suggested for " + element.Name.LocalName,
+        AttributeGroup.Control => "Control attributes",
+        AttributeGroup.XamlR => ElementCatalog.SupportsActions(element.Name) ? "XamlR (xr:)" : "XamlR (xr:) — no trigger on this element",
+        AttributeGroup.Language => "XAML (x:)",
+        _ => "Other allowed attributes",
+    };
+}

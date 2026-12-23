@@ -1,0 +1,117 @@
+<div class="tnd-form">
+    <p class="tnd-muted">
+        Data sources fill values with backend data through the BFF (<code>&lt;xr:Data&gt;&lt;xr:Source Key Name Parameters /&gt;</code>).
+        The server loads them before sending the screen; <code>data.load</code>/<code>data.append</code> actions reload them.
+        The preview uses each source's sample JSON. <code>$parameter</code> is the screen's navigation parameter.
+    </p>
+    <table class="tnd-table tnd-rules">
+        <thead><tr><th>Value key</th><th>Data source</th><th>Parameters</th><th></th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var index = i;
+                var descriptor = State.Catalog.Manifest.DataSources.FirstOrDefault(d => d.Name == row.Name);
+                <tr>
+                    <td><input class="tnd-input tnd-input-mono" value="@row.Key" disabled="@Disabled" @onchange="e => { row.Key = e.Value?.ToString() ?? string.Empty; Commit(); }" /></td>
+                    <td>
+                        <input class="tnd-input tnd-input-mono" value="@row.Name" list="tnd-data-sources" disabled="@Disabled" @onchange="e => { row.Name = e.Value?.ToString() ?? string.Empty; Commit(); }" />
+                        @if (descriptor?.Description is { Length: > 0 } description)
+                        {
+                            <div class="tnd-muted tnd-small">@description</div>
+                        }
+                        else if (descriptor is null && row.Name.Length > 0 && State.Catalog.Manifest.DataSources.Count > 0)
+                        {
+                            <div class="tnd-warn tnd-small">Not registered on the server.</div>
+                        }
+                    </td>
+                    <td>
+                        <input class="tnd-input tnd-input-mono" value="@row.Parameters" placeholder="@(descriptor is null ? "a=1&b=2" : string.Join("&", descriptor.Parameters.Select(p => p + "=")))" disabled="@Disabled" @onchange="e => { row.Parameters = e.Value?.ToString() ?? string.Empty; Commit(); }" />
+                        @if (descriptor is { Parameters.Count: > 0 })
+                        {
+                            <div class="tnd-muted tnd-small">parameters: @string.Join(", ", descriptor.Parameters)</div>
+                        }
+                    </td>
+                    <td><button type="button" class="tnd-icon-btn tnd-danger" title="Remove" disabled="@Disabled" @onclick="() => { _rows.RemoveAt(index); Commit(); }">✕</button></td>
+                </tr>
+            }
+            @if (_rows.Count == 0)
+            {
+                <tr><td colspan="4" class="tnd-muted">No data sources.</td></tr>
+            }
+        </tbody>
+    </table>
+    <datalist id="tnd-data-sources">
+        @foreach (var source in State.Catalog.Manifest.DataSources)
+        {
+            <option value="@source.Name">@source.Description</option>
+        }
+    </datalist>
+    <button type="button" class="tnd-btn" disabled="@Disabled" @onclick="Add">+ Add data source</button>
+
+    @if (State.Catalog.Manifest.DataSources.Count > 0)
+    {
+        <h2>Registered on the server</h2>
+        <table class="tnd-table">
+            <thead><tr><th>Name</th><th>Parameters</th><th>Description</th><th>Sample</th></tr></thead>
+            <tbody>
+                @foreach (var source in State.Catalog.Manifest.DataSources)
+                {
+                    <tr>
+                        <td><code>@source.Name</code></td>
+                        <td>@string.Join(", ", source.Parameters)</td>
+                        <td class="tnd-muted">@source.Description</td>
+                        <td class="tnd-muted tnd-small"><code>@Shorten(source.SampleJson)</code></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<Row> _rows = [];
+    private int _loadedRevision = -1;
+
+    /// <summary>Editor state.</summary>
+    [Parameter, EditorRequired]
+    public ScreenEditorState State { get; set; } = default!;
+
+    private bool Disabled => !State.Xaml.IsInSync;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (State.Xaml.Revision != _loadedRevision && State.Xaml.Root is { } root)
+        {
+            _rows = AuthoringModel.GetDataSources(root).Select(d => new Row { Key = d.Key, Name = d.Name, Parameters = d.Parameters }).ToList();
+            _loadedRevision = State.Xaml.Revision;
+        }
+    }
+
+    private static string Shorten(string? json) => json is null ? string.Empty : json.Length > 80 ? json[..80] + "…" : json;
+
+    private void Commit()
+    {
+        if (!Disabled)
+        {
+            State.EditDocument(m => AuthoringModel.SetDataSources(m, _rows.Select(r => new DataSourceEntry(r.Key, r.Name, r.Parameters))));
+        }
+    }
+
+    private void Add()
+    {
+        var first = State.Catalog.Manifest.DataSources.FirstOrDefault();
+        _rows.Add(new Row { Key = "items", Name = first?.Name ?? string.Empty, Parameters = first is null ? string.Empty : string.Join("&", first.Parameters.Select(p => p + "=")) });
+        Commit();
+    }
+
+    private sealed class Row
+    {
+        public string Key { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Parameters { get; set; } = string.Empty;
+    }
+}

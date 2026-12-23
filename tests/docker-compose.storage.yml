@@ -1,0 +1,42 @@
+# Local databases for the storage provider tests. Test-only credentials; never use them anywhere else.
+#   docker compose -f tests/docker-compose.storage.yml up -d
+# Then set (PowerShell):
+#   $env:XAMLR_TEST_POSTGRES = "Host=127.0.0.1;Port=55432;Username=xamlr;Password=xamlr-test;Database=xamlr"
+#   $env:XAMLR_TEST_MSSQL    = "Server=127.0.0.1,51433;User Id=sa;Password=XamlR-test-1;TrustServerCertificate=True;Encrypt=False"
+#   $env:XAMLR_TEST_MYSQL    = "Server=127.0.0.1;Port=53306;User ID=xamlr;Password=xamlr-test;Database=xamlr"
+#   $env:XAMLR_TEST_MONGO    = "mongodb://127.0.0.1:57017"
+#   $env:XAMLR_TEST_S3       = "ServiceUrl=http://127.0.0.1:59000;AccessKey=test;SecretKey=test;Bucket=xamlr-tests"
+# Use 127.0.0.1, not localhost: Docker Desktop on Windows may not answer on IPv6 ::1 (SqlClient/MySqlConnector then time out).
+# Tests whose variable is missing log "SKIPPED" and do not assert.
+name: xamlr-storage-tests
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: xamlr
+      POSTGRES_PASSWORD: xamlr-test
+      POSTGRES_DB: xamlr
+    ports: ["55432:5432"]
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: XamlR-test-1
+    ports: ["51433:1433"]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: xamlr-root-test
+      MYSQL_USER: xamlr
+      MYSQL_PASSWORD: xamlr-test
+      MYSQL_DATABASE: xamlr
+    ports: ["53306:3306"]
+  mongo:
+    image: mongo:8
+    ports: ["57017:27017"]
+  # S3-compatible mock server; accepts any access/secret key.
+  s3:
+    image: adobe/s3mock:latest
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: xamlr-tests
+    ports: ["59000:9090"]
