@@ -31,6 +31,9 @@ public sealed class RulesEngine : IDisposable
     private bool _elementsAgain;
     private readonly ILogger _logger;
     private readonly HashSet<string> _reportedMissing = new(StringComparer.Ordinal);
+    // When each value last changed, counted in changes of this bag: a rule whose values are as they were gives what it gave (§37).
+    private readonly Dictionary<string, long> _changed = new(StringComparer.Ordinal);
+    private long _clock;
     private bool _running;
     private bool _disposed;
 
@@ -180,6 +183,7 @@ public sealed class RulesEngine : IDisposable
 
     private void OnValueChanged(object? sender, ValueKeyChangedEventArgs e)
     {
+        _changed[e.Key] = ++_clock;
         if (_running)
         {
             return;
@@ -195,15 +199,27 @@ public sealed class RulesEngine : IDisposable
             var changed = false;
             foreach (var rule in _calc)
             {
+                var target = rule.Rule.Target;
+                if (Fresh(rule) && ChangedAt(target) <= rule.Settled)
+                {
+                    continue;
+                }
+
                 if (!TryEvaluate(rule, out var result))
                 {
                     continue;
                 }
 
-                if (!Same(_values[rule.Rule.Target], result))
+                if (!Same(_values[target], result))
                 {
-                    _values[rule.Rule.Target] = result;
+                    // Only this change is the rule's own; a binding that answers it with another value brings the rule back.
+                    rule.Settled = _clock + 1;
+                    _values[target] = result;
                     changed = true;
+                }
+                else
+                {
+                    rule.Settled = _clock;
                 }
             }
 
@@ -299,12 +315,50 @@ public sealed class RulesEngine : IDisposable
         }
     }
 
+    private long ChangedAt(string key) => _changed.TryGetValue(key, out var at) ? at : 0;
+
+    // Nothing the rule read has changed since. What stands inside an object or a list may change without a word from the bag itself.
+    private bool Fresh(CompiledRule rule)
+    {
+        if (!rule.Evaluated || rule.OfTheMoment || (rule.ReadContainer && rule.Inner != ValueBag.InnerChanges))
+        {
+            return false;
+        }
+
+        foreach (var key in rule.Reads)
+        {
+            if (ChangedAt(key) > rule.At)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool TryEvaluate(CompiledRule rule, out object? result)
     {
+        if (Fresh(rule))
+        {
+            result = rule.Result;
+            return true;
+        }
+
+        (rule.Evaluated, rule.ReadContainer, rule.At, rule.Inner) = (false, false, _clock, ValueBag.InnerChanges);
+        rule.Reads.Clear();
         try
         {
-            result = rule.Expression.Evaluate(key => _values[key], Values.UserNumbers.Parse);
+            result = rule.Expression.Evaluate(Read, Values.UserNumbers.Parse);
+            (rule.Result, rule.Evaluated) = (result, true);
             return true;
+
+            object? Read(string key)
+            {
+                rule.Reads.Add(key);
+                var value = _values[key];
+                rule.ReadContainer |= value is not (null or string or ValueType);
+                return value;
+            }
         }
         catch (RuleExpressionException ex)
         {
@@ -314,5 +368,24 @@ public sealed class RulesEngine : IDisposable
         }
     }
 
-    private sealed record CompiledRule(ScreenRule Rule, RuleExpression Expression);
+    private sealed class CompiledRule(ScreenRule rule, RuleExpression expression)
+    {
+        public ScreenRule Rule => rule;
+        public RuleExpression Expression => expression;
+
+        /// <summary>The clock of the device or chance is in it: never the same as before.</summary>
+        public bool OfTheMoment { get; } = Moment.Any(name => rule.Expression!.Contains(name, StringComparison.Ordinal));
+
+        public HashSet<string> Reads { get; } = new(StringComparer.Ordinal);
+        public bool Evaluated { get; set; }
+        public bool ReadContainer { get; set; }
+        public object? Result { get; set; }
+        public long At { get; set; }
+        public long Inner { get; set; }
+
+        /// <summary>A calc rule: when its target took the result.</summary>
+        public long Settled { get; set; }
+
+        private static readonly string[] Moment = ["today", "hour", "daysTo", "newid"];
+    }
 }

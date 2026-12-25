@@ -271,8 +271,16 @@ public sealed class ValueBag : INotifyPropertyChanged, IReadOnlyDictionary<strin
         return a.GetType() == b.GetType() && a.Equals(b);
     }
 
+    /// <summary>How many times objects and lists held by other values changed in place: their own bag does not hear of it.</summary>
+    internal static long InnerChanges { get; set; }
+
     private void OnChanged(string key)
     {
+        if (ValueChanged is null)
+        {
+            InnerChanges++;
+        }
+
         Rendering.ScreenProbe.Count("value.changed");
         var handler = PropertyChanged;
         if (handler is not null)
