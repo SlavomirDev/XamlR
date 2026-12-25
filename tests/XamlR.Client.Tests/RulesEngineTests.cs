@@ -37,6 +37,78 @@ public class RulesEngineTests
     }
 
     [Fact]
+    public void A_list_is_not_built_again_for_a_value_it_does_not_read()
+    {
+        var values = new ValueBag { ["items"] = new[] { new Dictionary<string, object?> { ["n"] = 1m } }, ["draft"] = "", ["k"] = 1m };
+        using var engine = Create(values, [Rule(RuleKind.Calc, "rows", "map(Values.items, 'item.n * Values.k')"), Rule(RuleKind.Calc, "any", "not(isEmpty(Values.draft))")]);
+        engine.Run();
+        var changes = 0;
+        values.ValueChanged += (_, e) => changes += e.Key == "rows" ? 1 : 0;
+
+        values["draft"] = "a";
+        Assert.Equal(true, values["any"]);
+        Assert.Equal(0, changes);
+
+        values["k"] = 5m;
+        Assert.Equal([5m], (ValueList)values["rows"]!);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void A_field_of_an_item_changed_in_place_is_seen_at_the_next_run()
+    {
+        var values = new ValueBag { ["items"] = new[] { new Dictionary<string, object?> { ["n"] = 1m } }, ["other"] = 0m };
+        using var engine = Create(values, [Rule(RuleKind.Calc, "rows", "map(Values.items, 'item.n * 2')")]);
+        engine.Run();
+
+        ((ValueBag)((ValueList)values["items"]!)[0]!)["n"] = 4m;
+        values["other"] = 1m;
+
+        Assert.Equal([8m], (ValueList)values["rows"]!);
+    }
+
+    [Fact]
+    public void A_list_changed_in_place_is_calculated_again()
+    {
+        var values = new ValueBag { ["items"] = new object[] { 1m, 2m } };
+        using var engine = Create(values, [Rule(RuleKind.Calc, "count", "len(Values.items)")]);
+        engine.Run();
+
+        ((ValueList)values["items"]!).Add(3m);
+
+        Assert.Equal(3m, values["count"]);
+    }
+
+    [Fact]
+    public void A_target_written_by_someone_else_takes_the_result_again()
+    {
+        var values = new ValueBag { ["a"] = 2m };
+        using var engine = Create(values, [Rule(RuleKind.Calc, "b", "Values.a + 1")]);
+        engine.Run();
+
+        values["b"] = 9m;
+        Assert.Equal(3m, values["b"]);
+
+        values.Remove("b");
+        Assert.Equal(3m, values["b"]);
+    }
+
+    [Fact]
+    public void A_key_read_only_after_a_condition_turned_is_followed_from_then_on()
+    {
+        var values = new ValueBag { ["on"] = false, ["x"] = 1m };
+        using var engine = Create(values, [Rule(RuleKind.Calc, "y", "if(Values.on, Values.x, 0)")]);
+        engine.Run();
+        values["x"] = 2m;
+        Assert.Equal(0m, values["y"]);
+
+        values["on"] = true;
+        Assert.Equal(2m, values["y"]);
+        values["x"] = 3m;
+        Assert.Equal(3m, values["y"]);
+    }
+
+    [Fact]
     public void Validate_rules_write_error_keys_and_valid_flag()
     {
         var values = new ValueBag { ["email"] = "", ["age"] = 20m };

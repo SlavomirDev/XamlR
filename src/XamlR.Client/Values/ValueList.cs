@@ -21,6 +21,13 @@ public sealed class ValueList : ObservableCollection<object?>
     {
     }
 
+    /// <inheritdoc />
+    protected override void OnCollectionChanged(System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        ValueBag.InnerChanges++;
+        base.OnCollectionChanged(e);
+    }
+
     /// <summary>Appends normalized copies of <paramref name="items"/>, one change notification per item.</summary>
     /// <param name="items">Items to append.</param>
     public void AddRange(IEnumerable<object?> items)

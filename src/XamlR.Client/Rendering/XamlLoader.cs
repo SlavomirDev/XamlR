@@ -577,11 +577,7 @@ public sealed class XamlLoader
 
                 var type = registration.ControlType;
                 var clr = $"clr-namespace:{type.Namespace};assembly={type.Assembly.GetName().Name}";
-                if (!clrPrefixes.ContainsKey(clr))
-                {
-                    clrPrefixes[clr] = UniquePrefix("tnc" + clrPrefixes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), usedPrefixes);
-                }
-
+                Prefix(clr);
                 element.Name = XName.Get(dot < 0 ? type.Name : type.Name + local.Substring(dot), clr);
                 if (dot >= 0 && deferredProperties is not null && registration.Deferred.Contains(local.Substring(dot + 1)))
                 {
@@ -597,6 +593,12 @@ public sealed class XamlLoader
                     element.Add(property);
                     deferredProperties.Add(property);
                 }
+            }
+
+            // The names of types are written exactly (KnownTypes): everything below the root, whose own tag the inflater never resolves.
+            if (element != root)
+            {
+                KnownTypes.Exact(element, clr => Prefix(clr));
             }
 
             var attributes = element.Attributes().ToList();
@@ -630,6 +632,16 @@ public sealed class XamlLoader
         }
 
         return root;
+
+        string Prefix(string clr)
+        {
+            if (!clrPrefixes.TryGetValue(clr, out var prefix))
+            {
+                clrPrefixes[clr] = prefix = UniquePrefix("tnc" + clrPrefixes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), usedPrefixes);
+            }
+
+            return prefix;
+        }
     }
 
     /// <summary>

@@ -7,7 +7,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <Authors>XamlR contributors</Authors>
     <Product>XamlR</Product>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <!-- Root of the repo, used by projects to find shared files. -->
     <XamlRRoot>$(MSBuildThisFileDirectory)</XamlRRoot>

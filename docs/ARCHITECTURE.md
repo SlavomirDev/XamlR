@@ -1198,3 +1198,34 @@ a menu of the thing, its settings, a mode in which things are moved.
   gets and taken off the one it leaves.
 
 Tests: `HoldTests` (protocol), `ActionTriggerTests` (client).
+
+## 36. Exact type names
+
+The runtime XAML inflater of MAUI looks up every type by its xmlns. The MAUI xmlns is mapped to several CLR namespaces, so for each use
+of `Label` it tries them one after another, first as `LabelExtension`, and it keeps no answers. A screen pays for it once, a `DataTemplate`
+for every item, because its content is inflated anew each time.
+
+- **Rewrite.** When the client rewrites the aliases of controls (`XamlLoader.Rewrite`), it also writes the elements of the MAUI xmlns by
+  their CLR namespace (`KnownTypes`): types derived from `Element` in `Microsoft.Maui.Controls` and `Microsoft.Maui.Controls.Shapes`,
+  their property elements, and `{Binding …}`. Everything else (the root, templates, styles, setters, resource dictionaries, attached
+  attributes) stays as the author wrote it: the inflater knows some of these by the MAUI xmlns itself.
+- **`x:DataType`.** For every binding the inflater looks for `x:DataType` on each element up to the root. A screen has none (the sanitizer
+  does not let it through), so an element with a binding gets `x:DataType` with a null, and the search ends there.
+- **After the sanitizer.** The rewrite works on markup that is already sanitized; a screen from a server still may not name a CLR
+  namespace. The cache keeps the sanitized text, not the rewritten one.
+
+Tests: `KnownTypesTests` (client).
+
+## 37. Rules whose values did not change are not evaluated again
+
+Rules run after every value change (§3), and a screen may have a `calc` over a long list beside a text field: each letter typed built the
+whole list anew only to find it the same. `RulesEngine` remembers for each rule what it read (the keys asked for during the evaluation)
+and its result.
+
+- **Skipped.** A rule none of whose keys changed since keeps its result. A `calc` rule also looks at its target: a value written there by
+  someone else is replaced as before. Element rules apply the remembered result again, so an element built later gets it too.
+- **Changes in place.** An object or a list inside a value can change without `ValueChanged` of its key (a two-way binding to a field of an
+  item). A rule that read an object or a list is evaluated again after any such change.
+- **Always evaluated.** Expressions with `today()`, `hour()`, `daysTo()` or `newid()`, and those that failed.
+
+Order, passes and results are those of §3. Tests: `RulesEngineTests` (client).
