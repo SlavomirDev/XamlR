@@ -18,7 +18,7 @@ public sealed class XamlROptions
     /// <summary>Number of recent event results kept per session for <c>EventId</c> idempotency. Default 64.</summary>
     public int EventCacheSize { get; set; } = 64;
 
-    /// <summary>Maximum accepted HTTP request body in bytes; larger bodies get HTTP 413. Default 256 KiB.</summary>
+    /// <summary>Maximum accepted HTTP request body in bytes; larger bodies get HTTP 413. Default 256 KiB. The only limit XamlR puts on a protocol message; the web server and proxies in front have their own.</summary>
     public long MaxRequestBodyBytes { get; set; } = 256 * 1024;
 
     /// <summary>Maximum incoming SignalR message size in bytes. Default 256 KiB.</summary>
