@@ -394,6 +394,30 @@ namespace XamlR.Server.Tests
             Assert.Single(calls);
         }
 
+        [Theory]
+        [InlineData(8, true)]
+        [InlineData(5, false)]
+        public async Task The_size_of_a_queue_the_server_takes_is_the_apps_option(int limitMegabytes, bool taken)
+        {
+            await using var app = await ConventionApp.StartAsync(
+                files: new() { ["Water.xaml"] = Screen("<Label Text=\"x\" />", "xr:Meta.OfflineActions=\"water.add\"") },
+                services: b => b.Services.Configure<XamlROptions>(o => o.MaxRequestBodyBytes = limitMegabytes * 1024 * 1024),
+                map: a => a.MapXamlRAction("water.add", () => { }));
+            using var client = app.CreateClient();
+            await client.HelloAsync();
+            await client.ScreenAsync("water");
+            var large = System.Text.Json.JsonSerializer.SerializeToElement(new string((char)120, 6 * 1024 * 1024));
+
+            var (status, batch) = await client.PostAsync(XamlRConstants.ReplayPath, new ClientReplay
+            {
+                SessionId = client.SessionId!,
+                Events = [new QueuedEvent { EventId = "q1", ScreenId = "water", Action = "water.add", Values = { ["v"] = large } }],
+            });
+
+            Assert.Equal(taken ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.RequestEntityTooLarge, status);
+            Assert.Equal(taken, batch is [ReplayAck { Results: [{ Ok: true }] }]);
+        }
+
         internal sealed class ConventionApp(WebApplication app, string contentRoot) : IAsyncDisposable
         {
             public string ContentRoot { get; } = contentRoot;

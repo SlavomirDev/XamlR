@@ -441,7 +441,7 @@ internal static class HttpEndpoints
             return (null, ex.StatusCode == StatusCodes.Status413PayloadTooLarge ? ex.StatusCode : StatusCodes.Status400BadRequest, "The request body could not be read.");
         }
 
-        if (!ProtocolSerializer.TryDeserializeClientMessage(body, out var message, out _) || message is not T typed)
+        if (!ProtocolSerializer.TryDeserializeClientMessage(body, limit, out var message, out _) || message is not T typed)
         {
             return (null, StatusCodes.Status400BadRequest, $"Expected a '{typeof(T).Name}' message.");
         }

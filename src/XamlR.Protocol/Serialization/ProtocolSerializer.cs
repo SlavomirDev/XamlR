@@ -175,11 +175,19 @@ public static class ProtocolSerializer
     /// <param name="utf8Json">UTF-8 JSON.</param>
     /// <param name="message">The message on success.</param>
     /// <param name="error">Reason on failure.</param>
-    public static bool TryDeserializeClientMessage(ReadOnlySpan<byte> utf8Json, out ClientMessage? message, out string? error)
+    public static bool TryDeserializeClientMessage(ReadOnlySpan<byte> utf8Json, out ClientMessage? message, out string? error) =>
+        TryDeserializeClientMessage(utf8Json, DefaultMaxPayloadBytes, out message, out error);
+
+    /// <summary>Reads one client message of at most <paramref name="maxBytes"/>, for a server with its own limit; see <see cref="TryDeserializeClientMessage(string, out ClientMessage, out string)"/>.</summary>
+    /// <param name="utf8Json">UTF-8 JSON.</param>
+    /// <param name="maxBytes">Largest accepted message.</param>
+    /// <param name="message">The message on success.</param>
+    /// <param name="error">Reason on failure.</param>
+    public static bool TryDeserializeClientMessage(ReadOnlySpan<byte> utf8Json, long maxBytes, out ClientMessage? message, out string? error)
     {
         message = null;
         error = null;
-        if (utf8Json.Length > DefaultMaxPayloadBytes)
+        if (utf8Json.Length > maxBytes)
         {
             error = "Body is too large.";
             return false;
