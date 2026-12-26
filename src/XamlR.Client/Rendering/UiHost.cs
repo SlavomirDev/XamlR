@@ -1306,31 +1306,74 @@ public sealed class UiHost : IAsyncDisposable, IDisposable
                 return;
             }
 
-            await SendQueueAsync(queue, cancellationToken).ConfigureAwait(false);
+            // On a slow line the screen does not wait for the whole queue: it is asked for, and the queue goes on being sent.
+            var sending = SendQueueAsync(queue, cancellationToken);
+            if (await Task.WhenAny(sending, Task.Delay(QuickTry, cancellationToken)).ConfigureAwait(false) == sending)
+            {
+                await sending.ConfigureAwait(false);
+            }
+            else
+            {
+                RunBackground(() => sending, "offline replay");
+            }
+
             return;
         }
 
         // Another flush is sending the same events; once it completes, its response is queued ahead of the screen's.
-        if (await _flushGate.WaitAsync(_options.RequestTimeout, cancellationToken).ConfigureAwait(false))
+        if (await _flushGate.WaitAsync(QuickTry, cancellationToken).ConfigureAwait(false))
         {
             _flushGate.Release();
         }
     }
 
-    // Sends up to 200 queued events as one replay; the caller holds the flush gate, released here.
+    /// <summary>Most of the values one replay carries. What was delivered leaves the queue, so a line that breaks costs one part, not the whole queue.</summary>
+    internal const int ReplayPartBytes = 256 * 1024;
+
+    /// <summary>The queue in parts, oldest first: at most 200 events (the server's limit) and <see cref="ReplayPartBytes"/> each, a larger event alone.</summary>
+    internal static IEnumerable<List<QueuedEvent>> ReplayParts(IReadOnlyList<QueuedEvent> queue)
+    {
+        var part = new List<QueuedEvent>();
+        var size = 0L;
+        foreach (var waiting in queue)
+        {
+            var own = waiting.Values.Sum(static v => (long)v.Key.Length + v.Value.GetRawText().Length);
+            if (part.Count > 0 && (part.Count == 200 || size + own > ReplayPartBytes))
+            {
+                yield return part;
+                part = [];
+                size = 0;
+            }
+
+            part.Add(waiting);
+            size += own;
+        }
+
+        if (part.Count > 0)
+        {
+            yield return part;
+        }
+    }
+
+    // Sends the queued events part by part; the caller holds the flush gate, released here.
     private async Task<int> SendQueueAsync(IReadOnlyList<QueuedEvent> queue, CancellationToken cancellationToken)
     {
+        var sent = 0;
         try
         {
             await EnsureSessionAsync(cancellationToken).ConfigureAwait(false);
-            var batch = queue.Take(200).ToList();
-            await _http.SendAsync(new ClientReplay { SessionId = Session.SessionId ?? string.Empty, Events = batch }, cancellationToken).ConfigureAwait(false);
-            return batch.Count;
+            foreach (var part in ReplayParts(queue))
+            {
+                await _http.SendAsync(new ClientReplay { SessionId = Session.SessionId ?? string.Empty, Events = part }, cancellationToken).ConfigureAwait(false);
+                sent += part.Count;
+            }
+
+            return sent;
         }
         catch (TransportException ex)
         {
             _logger.LogInformation("XamlR: the offline queue waits for the server ({Reason}).", ex.Message);
-            return 0;
+            return sent;
         }
         finally
         {
