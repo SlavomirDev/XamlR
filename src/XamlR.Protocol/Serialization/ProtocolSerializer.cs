@@ -25,12 +25,19 @@ public static class ProtocolSerializer
         return JsonSerializer.Serialize(message, XamlRJsonContext.Default.ServerMessage);
     }
 
+    // Client messages are read only by the server's JSON reader, never placed in HTML: text goes as it is. The default encoder writes
+    // every letter outside ASCII as \uXXXX, three times the size of the same text in UTF-8.
+    private static readonly XamlRJsonContext Plain = new(new JsonSerializerOptions(XamlRJsonContext.Default.Options)
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
+
     /// <summary>Serializes one client message (with its discriminator).</summary>
     /// <param name="message">Message to serialize.</param>
     public static string Serialize(ClientMessage message)
     {
         ArgumentNullExceptionShim.ThrowIfNull(message, nameof(message));
-        return JsonSerializer.Serialize(message, XamlRJsonContext.Default.ClientMessage);
+        return JsonSerializer.Serialize(message, Plain.ClientMessage);
     }
 
     /// <summary>Serializes a batch of server messages as a JSON array.</summary>

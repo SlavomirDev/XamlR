@@ -95,6 +95,9 @@ public sealed class RulesEngine : IDisposable
     /// <summary>Whether a compiled <c>visible</c> rule targets <paramref name="target"/>.</summary>
     internal bool Governs(string target) => _elements.Exists(r => r.Rule.Kind == RuleKind.Visible && r.Rule.Target == target);
 
+    /// <summary>The keys <c>calc</c> rules write.</summary>
+    internal IEnumerable<string> Computed => _calc.Select(static r => r.Rule.Target);
+
     /// <summary>Number of rules that compiled.</summary>
     public int RuleCount => _calc.Count + _validate.Count + _elements.Count;
 

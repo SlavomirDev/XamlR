@@ -358,6 +358,12 @@ public class SourceCacheTests
         await using var h = new HostHarness();
         var show = Screen("tasks", 1, new() { ["n"] = 1, ["tasks"] = "bread", ["mine"] = "x" }, "tasks=shop.tasks");
         show.DataSources[0].NotSent = true;
+        show.Rules =
+        [
+            new ScreenRule { Kind = RuleKind.Calc, Target = "picked", Expression = "obj('all', Values.tasks)" },
+            new ScreenRule { Kind = RuleKind.Calc, Target = "count", Expression = "len(Values.tasks)" },
+        ];
+        show.XamlHash = XamlR.Protocol.Caching.TemplateHash.Compute(show.Xaml!, show.Rules);
         h.Http.OnScreen = (id, p) => [show];
         await OpenAsync(h, "tasks");
         await h.Host.InvokeActionAsync("task.add", "milk");
@@ -365,6 +371,11 @@ public class SourceCacheTests
         var sent = h.Http.Sent.OfType<ClientEvent>().Single();
         Assert.False(sent.Values.ContainsKey("tasks"));
         Assert.Equal("x", sent.Values["mine"].GetString());
+
+        // Nor a copy a rule made of it; a computed word or number goes.
+        Assert.NotNull(Value(h, "picked"));
+        Assert.False(sent.Values.ContainsKey("picked"));
+        Assert.Equal(5, sent.Values["count"].GetInt32());
     }
 
     [Fact]

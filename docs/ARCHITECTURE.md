@@ -897,7 +897,7 @@ it; a server may say what it made stale; what has not changed costs a tag.
   server has no tag: the client keeps the value it had and marks it stale. Anything the client counts on and no longer has → the screen is
   asked for again, whole (`XamlR-Template-Cache: miss`).
 - **Smaller requests.** `XamlROptions.EventsCarryData = false`: the screen's data sources are marked `NotSent` and events (and queued events)
-  carry only the screen's own values. `ClientHello.ControlsHash` (`ControlsHash.Of`): a server that answered with the same hash before gets
+  carry only the screen's own values, without the lists and objects `calc` rules compute (copies of the same data). `ClientHello.ControlsHash` (`ControlsHash.Of`): a server that answered with the same hash before gets
   no descriptors again (it keeps them per hash while it runs; when every control is in a server manifest it needs none); a server that does
   not know the hash answers `HelloAck.ControlsWanted` and the hello is said again with them. Responses: `EnableResponseCompression` (br/gzip),
   the app's handler decompresses.
