@@ -85,11 +85,27 @@ internal sealed class ScreenState : IActionScope, IDisposable
     public Protocol.Messages.DataSourceRef? SharedSource(string key) =>
         Elsewhere.Contains(key) ? null : DataSources.FirstOrDefault(d => d.Shared && d.Key == key);
 
-    /// <summary>The values sent with an event, excluding data sources marked <c>NotSent</c> because the server already has them.</summary>
+    /// <summary>
+    /// The values sent with an event, excluding data sources marked <c>NotSent</c> because the server already has them, and with
+    /// them the lists and objects <c>calc</c> rules make: those are copies of the same data, often larger than everything the user entered.
+    /// </summary>
     public Dictionary<string, System.Text.Json.JsonElement> EventValues()
     {
         var own = DataSources.Where(static d => d.NotSent).Select(static d => d.Key).ToHashSet(StringComparer.Ordinal);
-        return Values.ToJson(own.Count == 0 ? null : own);
+        if (own.Count == 0)
+        {
+            return Values.ToJson();
+        }
+
+        foreach (var key in Rules?.Computed ?? [])
+        {
+            if (Values.TryGetValue(key, out var value) && value is ValueBag or ValueList)
+            {
+                own.Add(key);
+            }
+        }
+
+        return Values.ToJson(own);
     }
 
     /// <summary>Records a <c>ShowScreen</c>.</summary>

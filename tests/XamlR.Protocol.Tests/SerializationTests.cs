@@ -14,6 +14,15 @@ public class SerializationTests
         return doc.RootElement.Clone();
     }
 
+    [Fact]
+    public void Text_of_a_client_message_is_not_escaped_letter_by_letter()
+    {
+        var json = ProtocolSerializer.Serialize(new ClientEvent { Action = "a", Parameter = "Zoë", Values = { ["name"] = JsonValues.FromObject("Zoë") } });
+
+        Assert.DoesNotContain("\\u", json, StringComparison.Ordinal);
+        Assert.Equal(2, json.Split("Zoë").Length - 1);
+    }
+
     private static Dictionary<string, JsonElement> SampleValues() => new(StringComparer.Ordinal)
     {
         ["name"] = J("\"Zoë\""),

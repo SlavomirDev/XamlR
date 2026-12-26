@@ -141,7 +141,7 @@ public sealed class XamlROptions
     /// <summary>
     /// Whether an event sends the values of the screen's data sources back to the server. Default <see langword="true"/> (a handler can read
     /// them in <c>UiEvent.Values</c>). Set <see langword="false"/> when handlers read only the screen's own values; events then carry only
-    /// the user's input (ARCHITECTURE §28).
+    /// the user's input, without the lists and objects computed by <c>calc</c> rules (ARCHITECTURE §28).
     /// </summary>
     public bool EventsCarryData { get; set; } = true;
 
