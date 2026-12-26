@@ -13,7 +13,7 @@
     <!-- Storage providers (each only in its own XamlR.Server.Storage.* package) -->
     <PackageVersion Include="Npgsql" Version="10.0.3" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
-    <PackageVersion Include="MySqlConnector" Version="2.6.2" />
+    <PackageVersion Include="MySqlConnector" Version="3.0.0" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.0" />
     <PackageVersion Include="AWSSDK.S3" Version="4.1.0" />
     <!-- Designer sample (Blazor WebAssembly admin inside the sample BFF) -->
