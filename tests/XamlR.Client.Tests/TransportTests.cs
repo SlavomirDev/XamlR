@@ -32,6 +32,15 @@ public class TransportTests
     }
 
     [Fact]
+    public void A_large_body_has_the_time_a_slow_line_needs()
+    {
+        var usual = TimeSpan.FromSeconds(12);
+
+        Assert.Equal(usual, HttpTransport.TimeFor(usual, null));
+        Assert.Equal(TimeSpan.FromSeconds(12 + 32), HttpTransport.TimeFor(usual, 1024 * 1024));
+    }
+
+    [Fact]
     public async Task Http_transport_sends_the_session_header_and_escapes_screen_ids()
     {
         var handler = new RecordingHandler(_ => Ok(new ShowScreen { ScreenId = "orders/details" }));

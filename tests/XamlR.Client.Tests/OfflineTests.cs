@@ -145,6 +145,62 @@ public class OfflineTests
     }
 
     [Fact]
+    public async Task A_large_queue_goes_in_parts_and_a_broken_line_costs_only_the_part_on_its_way()
+    {
+        var big = System.Text.Json.JsonSerializer.SerializeToElement(new string('x', 150 * 1024));
+        var store = new MemoryOfflineStore();
+        store.SaveQueue([.. Enumerable.Range(1, 3).Select(i => new QueuedEvent { EventId = "e" + i, ScreenId = "food", Action = "rec.add", QueuedAt = DateTimeOffset.UtcNow, Values = { ["v"] = big } })]);
+        await using var h = new HostHarness();
+        h.Host.Offline = store;
+        var replays = new List<string>();
+        h.Http.OnSend = m =>
+        {
+            if (m is not ClientReplay r)
+            {
+                return m is ClientHello ? [new HelloAck { SessionId = "s1" }] : null;
+            }
+
+            replays.Add(string.Join(',', r.Events.Select(e => e.EventId)));
+            return replays.Count == 2 ? throw new TransportException("cut off") : [new ReplayAck { Results = r.Events.Select(e => new ReplayResult { EventId = e.EventId, Ok = true }).ToList() }];
+        };
+
+        await h.Host.FlushOutboxAsync();
+        await Wait.UntilAsync(() => store.LoadQueue().Count < 3);
+        await h.Host.FlushOutboxAsync();
+        await Wait.UntilAsync(() => store.LoadQueue().Count == 0);
+
+        // The part that did not get through is sent again, the one before it is not. (The last one may go twice when flushes meet: the server applies it once.)
+        Assert.Equal(["e1", "e2", "e2", "e3"], replays.Take(4));
+    }
+
+    [Fact]
+    public async Task A_screen_does_not_wait_for_a_queue_on_a_slow_line()
+    {
+        var store = new MemoryOfflineStore();
+        store.SaveQueue([new QueuedEvent { EventId = "e1", ScreenId = "food", Action = "rec.add", QueuedAt = DateTimeOffset.UtcNow }]);
+        await using var h = new HostHarness();
+        h.Host.Offline = store;
+        h.Host.QuickTry = TimeSpan.FromMilliseconds(50);
+        var line = new TaskCompletionSource();
+        h.Http.Gate = m => m is ClientReplay ? line.Task : Task.CompletedTask;
+        h.Http.OnSend = m => m switch
+        {
+            ClientHello => [new HelloAck { SessionId = "s1" }],
+            ClientReplay r => [new ReplayAck { Results = r.Events.Select(e => new ReplayResult { EventId = e.EventId, Ok = true }).ToList() }],
+            _ => null,
+        };
+        h.Http.OnScreen = (id, p) => [Show(id, 1, values: new() { ["n"] = 1 })];
+        var surface = new FakeSurface("food");
+
+        await h.Host.AttachAsync(surface);
+        await Wait.UntilAsync(() => surface.PresentCount == 1);
+        Assert.Single(store.LoadQueue());
+
+        line.SetResult();
+        await Wait.UntilAsync(() => store.LoadQueue().Count == 0);
+    }
+
+    [Fact]
     public async Task An_applied_replay_asks_for_the_screen_on_display_again()
     {
         await using var h = new HostHarness(configure: o => o.EventRetryCount = 0);

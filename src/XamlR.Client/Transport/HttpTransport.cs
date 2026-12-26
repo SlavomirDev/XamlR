@@ -42,7 +42,8 @@ public sealed class HttpTransport : IUiTransport, IDisposable
         _tickets = tickets ?? new XamlRTicketHolder(new InMemoryTicketStore(), Microsoft.Extensions.Logging.Abstractions.NullLogger<XamlRTicketHolder>.Instance);
         _http = new HttpClient(CreateHandler(options), disposeHandler: true)
         {
-            Timeout = options.RequestTimeout,
+            // Every request has its own limit (SendRawAsync): the time its body needs comes on top.
+            Timeout = Timeout.InfiniteTimeSpan,
 
             // Protocol bodies are XAML plus values; a hostile or broken server must not make the app buffer unbounded data.
             MaxResponseContentBufferSize = MaxResponseBytes,
@@ -372,19 +373,28 @@ public sealed class HttpTransport : IUiTransport, IDisposable
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeFor(_options.RequestTimeout, request.Content?.Headers.ContentLength));
         try
         {
-            return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
+            return await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, limit.Token).ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
         {
             throw new TransportException($"HTTP request to {request.RequestUri?.AbsolutePath} failed: {ex.Message}", null, ex);
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TransportException($"HTTP request to {request.RequestUri?.AbsolutePath} timed out.", null, ex);
         }
     }
+
+    /// <summary>
+    /// How long a request may take: <see cref="XamlRClientOptions.RequestTimeout"/>, and for its body the time a slow line needs
+    /// (32 KB/s). A large body cut off at the same moment on every attempt would never be delivered.
+    /// </summary>
+    internal static TimeSpan TimeFor(TimeSpan requestTimeout, long? bodyBytes) =>
+        requestTimeout + TimeSpan.FromSeconds((bodyBytes ?? 0) / (32d * 1024));
 
     private async Task<string?> GetTokenAsync()
     {

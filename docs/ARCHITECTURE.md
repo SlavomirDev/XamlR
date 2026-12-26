@@ -800,14 +800,17 @@ is the point (a camera stream).
   Queueable actions are sent one after another in the order of the touches, never past one that still waits, and the server's
   values do not undo a change whose action is still on its way (§31).
 - **Replay.** After every hello (and whenever the app calls `UiHost.FlushOutboxAsync()`, e.g. when the network returns) the queue is sent
-  as `ClientReplay` to `POST {prefix}/replay`; the answer is one `ReplayAck` with a `ReplayResult` per event. The server replays each event
+  as `ClientReplay` to `POST {prefix}/replay`, in parts of at most 200 events and 256 KB of values (a larger event goes alone), each
+  delivered part leaving the queue; the answer is one `ReplayAck` per part with a `ReplayResult` per event. A request may take
+  `RequestTimeout` plus the time its body needs at 32 KB/s. The server replays each event
   in order through the mapped action (`MapXamlRAction`) with `UiEvent.QueuedAt` set, only if the screen it came from lists the action in
   its offline actions (else `forbidden`), with the screen policy and the action's own authorization. The queue belongs to the session's
   user (§2.3): a replay by anybody else on that session id gets `session_expired` and runs nothing. An event id is applied once
   (`OfflineReceipts`, in memory and bounded: handlers of offline actions stay idempotent across server restarts). The client drops events
   that were applied or refused for good; `internal`, `unauthorized` and `rate_limited` stay for the next try.
 - **What waited goes first.** Before a screen is requested, a non-empty queue is replayed (or a replay already on its way is waited
-  for), so the answer already holds what waited and the optimistic record does not vanish in between. After a `ReplayAck` that applied
+  for), so the answer already holds what waited and the optimistic record does not vanish in between. A queue that is not through in
+  `QuickTry` (3 s) goes on being sent while the screen is asked for. After a `ReplayAck` that applied
   events, the screen on display (not InteractiveServer, no load in progress) is requested again and updated in place (§26).
 - `UiHost.OutboxChanged` reports the queue length to the app (a badge, a "waiting to send" line); `UiHost.OutboxSent` the number of
   queued events a replay applied (counted once even if a racing flush sent them twice) — the app may say «sent».
